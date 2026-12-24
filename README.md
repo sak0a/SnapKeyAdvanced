@@ -1,185 +1,132 @@
-# SnapKey Advanced v3.0.0
+# SnapKey Advanced v4
 
 <p align="center">
   <img src="appicon.png" alt="SnapKey Advanced" width="128">
 </p>
 
-SnapKey Advanced is a Windows application that provides intelligent key management for gaming and productivity. It features two distinct modes of operation: **Standard Mode** for advanced key simulation and **Keyboard Mode** for simple delay injection.
+SnapKey Advanced is a Windows-first desktop app for configuring keyboard remaps and testing how
+key combinations behave. It is a Rust workspace with a Tauri 2 shell and a React/TypeScript
+interface.
+
+> **Status: v4 is alpha and under review.** Expect bugs and changes. The previous v3 application
+> is preserved, unchanged, in [`legacy/`](legacy/README.md).
+
+<!-- screenshots -->
+<p align="center">
+  <img src="docs/screenshots/bindings-dark.png" alt="Bindings view, dark theme" width="720">
+</p>
+<p align="center">
+  <img src="docs/screenshots/bindings-light.png" alt="Bindings view, light theme" width="720">
+</p>
 
 ## Features
 
-- **Dual Operation Modes**: Standard mode with key simulation or Keyboard mode with delay injection
-- **System Tray Integration**: Complete control via system tray with visual status indicators
-- **Configurable Key Groups**: Organize keys into logical groups for different movement combinations
-- **Nanosecond Precision Delays**: Highly precise timing control with randomization
-- **Real-time Configuration**: Toggle modes and settings without restarting
-- **Automatic Configuration Management**: Backup and restore functionality
-- **Multi-instance Protection**: Prevents multiple instances from running simultaneously
+- **Keyboard visualization** of a full-size 104/105-key board.
+- **Binding editor** for one-to-one remaps (key A acts as key B), each of which can be enabled or
+  disabled.
+- **Test bench** (offline simulator) for key groups: opposing keys resolved as last input, first
+  input, or neutral.
+- **Layouts:** QWERTY, QWERTZ and AZERTY legends.
+- **Profiles:** up to 32, with one active.
+- **Import and export** of configuration, including **migration from v3**.
+- **System tray** control and **single instance**.
+- Light, dark and system themes, and a reduced-motion setting.
 
-## Operation Modes
+## What it does and does not do
 
-### Standard Mode (Default)
-- Intercepts configured keys and provides intelligent key simulation
-- Prevents multiple keys in the same group from being active simultaneously
-- Adds randomized delays between key transitions
-- Ideal for applications requiring precise key control
+It does:
 
-### Keyboard Mode
-- Allows normal key presses to reach applications
-- Adds configurable delays only when keys are pressed
-- Useful for applications that need direct keyboard input with timing control
-- Toggle via system tray menu or configuration file
+- Remap keys one to one while the session engine runs. The engine is **off by default** and starts
+  only when you start it. It uses documented Windows facilities: a `WH_KEYBOARD_LL` hook and
+  `SendInput`.
+- Optionally, after you confirm, write a system-wide remap to the documented `Scancode Map`
+  registry value. This needs administrator rights, takes effect after a restart, and **stays in
+  place when the app is closed or uninstalled** until you clear it.
+- Simulate key groups and timing on synthetic events in the test bench.
 
-## System Tray Controls
+It does not:
 
-Right-click the system tray icon to access:
-- **Rebind Keys**: Opens configuration file for editing
-- **Disable SnapKey**: Temporarily disable all functionality (visual indicator changes)
-- **Use Keyboard Mode**: Toggle between Standard and Keyboard modes
-- **Restart SnapKey**: Restart the application
-- **Version Info**: Display current version
-- **Key Delay Info**: Show current delay settings
-- **Exit**: Close the application
+- Apply groups or timing behaviour to live input. They exist only in the simulator.
+- Add randomized delays or "humanize" input.
+- Hide itself or its input. Injected events keep the operating system's injected flag.
+- Install drivers, interact with anti-cheat software, automate play, or start with Windows.
 
-**Quick Toggle**: Double-click the tray icon to quickly enable/disable SnapKey
+**There are no claims of compatibility or ban safety for online games.** Many games prohibit
+remapping or input tools. Check each game's rules before using this app with it.
 
-## Key Codes Reference
+Limits of the Windows facilities: remapping may not work in windows that run as administrator, and
+does not apply to the secure desktop (for example the sign-in and UAC screens).
 
-### Letter Keys
-- A: 65
-- B: 66
-- C: 67
-- D: 68
-- E: 69
-- F: 70
-- G: 71
-- H: 72
-- I: 73
-- J: 74
-- K: 75
-- L: 76
-- M: 77
-- N: 78
-- O: 79
-- P: 80
-- Q: 81
-- R: 82
-- S: 83
-- T: 84
-- U: 85
-- V: 86
-- W: 87
-- X: 88
-- Y: 89
-- Z: 90
+## Privacy
 
-### Arrow Keys
-- Up: 38
-- Down: 40
-- Left: 37
-- Right: 39
+No telemetry and no network access by the app. Diagnostics are opt-in and kept in memory only.
+Typed text is never stored or logged. See [docs/PRIVACY.md](docs/PRIVACY.md).
 
-### Special Keys
-- BACKSPACE: 8
-- L SHIFT: 160
-- R SHIFT: 161
-- L CONTROL: 162
-- R CONTROL: 163
-- ALT: 164
-- ESC: 27
-- SPACE: 32
-- DEL: 46
+## Install and uninstall
 
-### Numpad Keys
-- NUM0: 96
-- NUM1: 97
-- NUM2: 98
-- NUM3: 99
-- NUM4: 100
-- NUM5: 101
-- NUM6: 102
-- NUM7: 103
-- NUM8: 104
-- NUM9: 105
+There is no published v4 release yet. Until there is, build from source. CI also attaches an
+installer to its workflow runs for testing.
 
-## Keyboard Layouts
-### QWERTY
-Default configuration: A/D + S/W (Keys: 65,68 / 83,87)
+- **Install:** run the NSIS installer (`*-setup.exe`). Builds are unsigned unless a signing
+  certificate has been configured, so Windows SmartScreen may warn you. For released builds, check
+  the file against `SHA256SUMS.txt`. The app needs the Microsoft WebView2 runtime; if it is
+  missing, the installer may download it.
+- **Uninstall:** first, if you applied a system-wide remap, clear it in the app and restart
+  Windows. Quit the app from the tray, then remove it in **Settings > Apps > Installed apps**.
+  Configuration files and backups may remain; use **Open config folder** in the app beforehand to
+  find them.
 
-### AZERTY
-Recommended configuration: Q/D + Z/S (Keys: 81,68 / 90,83)
+## Build from source
 
-### QWERTZ
-Same as QWERTY: A/D + S/W (Keys: 65,68 / 83,87)
+Prerequisites: Windows, Rust stable (with the MSVC build tools), Node 22.12 or newer (the test
+tooling does not support Node 20), pnpm, and the WebView2 runtime.
 
-## Configuration File Structure
-
-The `config.json` file contains three main sections:
-
-### Settings Section
-- **min_delay_ns**: Minimum delay in nanoseconds (Standard Mode)
-- **max_delay_ns**: Maximum delay in nanoseconds (Standard Mode)
-- **use_keyboard**: Boolean to enable Keyboard Mode
-- **version**: Application version
-
-### Groups Section
-- **id**: Unique identifier for the key group
-- **name**: Human-readable name for the group
-- **keys**: Array of key codes that belong to this group
-
-### Keymap Section
-- Maps key codes to human-readable names for reference
-
-**Note**: Most settings can be changed via the system tray menu without editing the configuration file directly. The application will automatically update the config file when settings are changed through the interface.
-
-## Example Configuration
-```json
-{
-  "groups": [
-    {
-      "id": 1,
-      "keys": [65, 68],
-      "name": "Movement Keys 1"
-    },
-    {
-      "id": 2,
-      "keys": [83, 87],
-      "name": "Movement Keys 2"
-    }
-  ],
-  "keymap": {
-    "65": "A",
-    "68": "D",
-    "83": "S",
-    "87": "W"
-  },
-  "settings": {
-    "min_delay_ns": 500000,
-    "max_delay_ns": 500000,
-    "use_keyboard": true,
-    "version": "3.0.0"
-  }
-}
+```sh
+pnpm install
+pnpm tauri dev      # run the app in development
+pnpm tauri build    # build the NSIS installer into target/release/bundle/nsis/
 ```
 
-## Installation and Usage
+## Testing
 
-1. **Download**: Get the latest `SnapKeyAdvanced.exe` from the releases
-2. **Run**: Execute the application (it will create a default config.json if none exists)
-3. **Configure**: Right-click the system tray icon to access settings
-4. **Customize**: Edit key bindings by opening the configuration file via the tray menu
+| Lane | Command | Touches real input? |
+|---|---|---|
+| Offline tests, including the simulator | `cargo test --workspace` | No |
+| Frontend unit tests | `pnpm test` | No |
+| UI tests (browser, mock backend) | `pnpm test:ui` | No |
+| Native tests, run only on purpose | `cargo test -p snapkey-platform -- --ignored` | **Yes** |
 
-## Delay Settings
+Native tests install a real keyboard hook and are never run by CI. See
+[docs/TESTING.md](docs/TESTING.md), which also has the manual Windows checklist.
 
-SnapKey uses nanosecond precision for timing:
-- **Standard Values**: 500,000 ns (0.5 ms) for general use
-- **Range**: Can be set from 0 to several million nanoseconds
-- **Randomization**: When min and max differ, delays are randomized within the range
-- **Mode-Specific**: Different delay settings can be configured for each mode
+## Migrating from v3
 
-## Troubleshooting
+The v3 app, its README and its `config.json` are in [`legacy/`](legacy/README.md). Import your v3
+`config.json` in v4 and pick the keyboard layout you used, because v3 stored virtual-key codes
+whose physical key depends on the layout.
 
-- **Multiple Instances**: SnapKey prevents multiple instances automatically
-- **Configuration Issues**: Delete config.json to restore defaults
-- **Tray Icon Missing**: Check Windows notification area settings
-- **Key Not Working**: Verify key codes in the configuration match your keyboard layout
+- Key groups become `lastInput` groups. In v4 they apply **only in the test bench**, not to live
+  input.
+- Delay settings and the Keyboard Mode switch (`use_keyboard`) are **intentionally dropped** and
+  listed in the migration report. v4 does not delay or randomize input.
+- Unknown key codes are dropped and reported.
+- Migration does not modify or delete the source file.
+
+## Project layout
+
+```
+crates/snapkey-core/      key table, config v4, validation, v3 migration, simulator (no OS deps)
+crates/snapkey-platform/  remap engine: Windows implementation, "unsupported" stub elsewhere
+src-tauri/                Tauri 2 shell: commands, tray, single instance, installer config
+src/                      React + TypeScript + Vite interface
+schema/                   JSON Schema for config v4
+docs/                     contract, testing, privacy
+legacy/                   the v3 C++ app
+```
+
+The architecture and product boundaries are defined in [docs/CONTRACT.md](docs/CONTRACT.md).
+See also [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
+
+## License
+
+No license has been chosen for this repository yet.

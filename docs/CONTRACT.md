@@ -61,7 +61,7 @@ interface Config {
   activeProfileId: string;
   settings: {
     theme: "system" | "dark" | "light";
-    layout: Layout;
+    layout: "auto" | Layout;                 // default "auto": follow the detected OS layout
     closeToTray: boolean;                    // default true
     startMinimized: boolean;                 // default false
     reducedMotion: "system" | "on" | "off";
@@ -147,6 +147,7 @@ with empty `outputs`. Max 2000 events per call.
 | `system_remap_apply` | `{ bindings, consent: true }` | `SystemRemapStatus` |
 | `system_remap_clear` | `{ consent: true }` | `SystemRemapStatus` |
 | `open_config_folder` | – | `void` |
+| `detect_keyboard_layout` | – | `DetectedLayout \| null` (null = unsupported) |
 
 ```ts
 interface AppInfo {
@@ -175,6 +176,22 @@ interface SystemRemapStatus {
   lastError: string | null;
 }
 ```
+
+```ts
+interface DetectedLayout {
+  id: string;                    // Windows KLID of the active input layout, e.g. "00000407"
+  name: string;                  // display name, e.g. "German"
+  family: Layout | null;         // qwerty/qwertz/azerty classification from the letter row, else null
+  legends: Record<KeyCode, string>;   // unshifted label of each printable key under this layout
+}
+```
+
+Layout detection reads the active Windows input layout (`GetKeyboardLayout` /
+`MapVirtualKeyExW` / `ToUnicodeEx` without altering keyboard state). With
+`settings.layout = "auto"` the UI shows the detected legends (any layout, not only the three
+families), re-querying when the window regains focus; ISO geometry is used unless the
+detected layout is US English. Where a concrete `Layout` is needed (legacy migration) and
+the setting is `auto`, use `family ?? "qwerty"`. A manual choice overrides detection.
 
 Events emitted by the shell: `engine://status` (payload `EngineStatus`) whenever engine
 state changes (including from the tray). The engine always applies the enabled bindings of

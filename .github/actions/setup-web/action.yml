@@ -1,0 +1,32 @@
+name: Set up web toolchain
+description: Node, pnpm (from package.json "packageManager"), the pnpm store cache and a frozen install.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 22
+        package-manager-cache: false
+
+    # pnpm comes from the npm registry, so no third-party setup action is needed.
+    - name: Install pnpm
+      shell: bash
+      run: |
+        spec="$(node -p "(require('./package.json').packageManager || 'pnpm@12').split('+')[0]")"
+        npm install --global "$spec"
+
+    - name: Locate pnpm store
+      id: store
+      shell: bash
+      run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+
+    - uses: actions/cache@v6
+      with:
+        path: ${{ steps.store.outputs.path }}
+        key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+        restore-keys: pnpm-${{ runner.os }}-
+
+    - name: Install dependencies
+      shell: bash
+      run: pnpm install --frozen-lockfile

@@ -1,0 +1,206 @@
+/* One key unit (--u) is derived from the container width, so the board always fits. */
+.board {
+  container-type: inline-size;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--well);
+}
+.board-keys {
+  --pad: 10px;
+  --u: calc((100cqw - 2 * var(--pad)) / var(--cols));
+  position: relative;
+  height: calc(var(--u) * var(--rows) + 2 * var(--pad));
+}
+.key {
+  --gap: 2px;
+  --face: var(--raised);
+  --edge: light-dark(#b9c3bf, #37413f);
+  position: absolute;
+  left: calc(var(--pad) + var(--u) * var(--x) + var(--gap) / 2);
+  top: calc(var(--pad) + var(--u) * var(--y) + var(--gap) / 2);
+  width: calc(var(--u) * var(--w) - var(--gap));
+  height: calc(var(--u) * var(--h) - var(--gap));
+  padding: 0;
+  border: 1px solid var(--edge);
+  border-bottom-width: 2px;
+  border-radius: clamp(4px, calc(var(--u) * 0.14), 8px);
+  background: var(--face);
+  color: var(--text);
+  overflow: hidden;
+  touch-action: none;
+}
+.key:hover {
+  --face: var(--hover);
+}
+.key:focus-visible {
+  z-index: 2;
+  outline-offset: 1px;
+}
+.key-legend {
+  position: absolute;
+  top: 6%;
+  left: clamp(3px, calc(var(--u) * 0.12), 9px);
+  font-size: clamp(10px, calc(var(--u) * 0.31), 19px);
+  font-weight: 500;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.key-legend small {
+  margin-left: 2px;
+  color: var(--muted);
+  font-size: 0.8em;
+  font-weight: 400;
+}
+.key-legend[data-long] {
+  font-size: clamp(7.5px, calc(var(--u) * 0.255), 16px);
+}
+.key .group-chip {
+  position: absolute;
+  top: clamp(2px, calc(var(--u) * 0.07), 5px);
+  right: clamp(2px, calc(var(--u) * 0.07), 5px);
+  min-width: clamp(12px, calc(var(--u) * 0.34), 20px);
+  height: clamp(12px, calc(var(--u) * 0.34), 20px);
+  padding: 0 2px;
+  border-radius: 4px;
+  font-size: clamp(9px, calc(var(--u) * 0.26), 14px);
+}
+.key-badge {
+  position: absolute;
+  inset: auto 0 4%;
+  padding: 0 1px;
+  overflow: hidden;
+  color: var(--accent);
+  font-size: clamp(9.5px, calc(var(--u) * 0.27), 16px);
+  font-weight: 600;
+  line-height: 1.1;
+  text-align: center;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+.key-badge[data-off] {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+/* --- editing marks */
+.key[data-mark] {
+  --face: var(--accent-soft);
+  --edge: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.key[data-mark='from'] {
+  --face: var(--accent);
+  color: var(--on-accent);
+}
+.key[data-mark='from'] :is(small, .key-badge) {
+  color: inherit;
+}
+
+/* --- simulator states: each one differs in shape as well as color */
+.key[data-held],
+.key-sample[data-held] {
+  --face: var(--hover);
+  --edge: var(--text);
+  box-shadow: inset 0 0 0 1px var(--text);
+}
+.key[data-output],
+.key-sample[data-output] {
+  --face: var(--accent);
+  --edge: var(--accent);
+  color: var(--on-accent);
+}
+.key[data-output] :is(small, .key-badge) {
+  color: inherit;
+}
+.key[data-suppressed],
+.key-sample[data-suppressed] {
+  --edge: var(--warn);
+  border-style: dashed;
+  background: repeating-linear-gradient(
+    135deg,
+    var(--warn-soft) 0 4px,
+    light-dark(#f3d9a4, #4d3a14) 4px 6px
+  );
+}
+.key-pin {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* --- ISO Enter: the box is clipped to an L so it never covers its neighbour */
+.key[data-iso-enter] {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 17% 100%, 17% 50.5%, 0 50.5%);
+}
+.key[data-iso-enter]:focus-visible {
+  outline: none;
+}
+.key-shape {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.key-shape path {
+  fill: var(--face);
+  stroke: var(--edge);
+  stroke-width: 1.25;
+  vector-effect: non-scaling-stroke;
+}
+.key:is([data-mark], [data-held], [data-suppressed]) .key-shape path {
+  stroke-width: 2.5;
+}
+.key[data-suppressed] .key-shape path {
+  fill: var(--warn-soft);
+  stroke-dasharray: 4 3;
+}
+.key[data-iso-enter]:focus-visible .key-shape path {
+  stroke: var(--accent);
+  stroke-width: 5;
+}
+.key[data-iso-enter] .key-legend {
+  top: 4%;
+}
+.key[data-iso-enter] .key-badge {
+  left: 17%;
+}
+
+.key-sample {
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  background: var(--face);
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+@media (forced-colors: active) {
+  .key[data-mark],
+  .key[data-held] {
+    border: 3px solid Highlight;
+  }
+  .key[data-output] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}

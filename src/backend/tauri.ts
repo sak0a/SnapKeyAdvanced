@@ -1,0 +1,26 @@
+import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
+import type { EngineStatus } from '../domain/types';
+import type { Backend } from './types';
+
+export const tauriBackend: Backend = {
+  kind: 'tauri',
+  getAppInfo: () => invoke('get_app_info'),
+  loadConfig: () => invoke('load_config'),
+  saveConfig: (config) => invoke('save_config', { config }),
+  resetConfig: () => invoke('reset_config'),
+  parseConfigText: (text, layout) => invoke('parse_config_text', { text, layout }),
+  importConfigFromFile: (layout) => invoke('import_config_from_file', { layout }),
+  exportConfigToFile: (config) => invoke('export_config_to_file', { config }),
+  simulate: (profile, events) => invoke('simulate', { profile, events }),
+  engineStatus: () => invoke('engine_status'),
+  // `consent: true` is sent only from the confirm buttons of the consent dialogs.
+  engineStart: () => invoke('engine_start', { consent: true }),
+  engineStop: () => invoke('engine_stop'),
+  systemRemapStatus: () => invoke('system_remap_status'),
+  systemRemapApply: (bindings) => invoke('system_remap_apply', { bindings, consent: true }),
+  systemRemapClear: () => invoke('system_remap_clear', { consent: true }),
+  openConfigFolder: () => invoke('open_config_folder'),
+  onEngineStatus: (listener) =>
+    listen<EngineStatus>('engine://status', (event) => listener(event.payload)),
+};
