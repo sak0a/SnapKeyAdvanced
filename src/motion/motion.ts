@@ -3,9 +3,6 @@ import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 're
 /** Set on `<html>` by useAppearance from the system preference and the app setting. */
 export const motionReduced = () => document.documentElement.dataset.motion === 'reduced';
 
-const EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
-const SPRING = 'cubic-bezier(0.3, 1.35, 0.6, 1)';
-
 /** A copy without anything that could clash with the real tree. */
 function copyOf(node: HTMLElement): HTMLElement {
   const copy = node.cloneNode(true) as HTMLElement;
@@ -67,8 +64,8 @@ interface Box {
 }
 
 /**
- * Animates a list whose items carry `data-flip="<id>"`: new items grow in, removed ones fade
- * out and the rest slide to their new place.
+ * Animates a list whose items carry `data-flip="<id>"`: new items fade in and removed ones
+ * fade out. The rest take their new place at once, so nothing slides away from a click.
  */
 export function useListMotion<T extends HTMLElement>(): RefObject<T | null> {
   const list = useRef<T>(null);
@@ -93,24 +90,9 @@ export function useListMotion<T extends HTMLElement>(): RefObject<T | null> {
     before.current = now;
     if (!old || motionReduced()) return;
 
-    for (const [id, box] of now) {
-      const was = old.get(id);
-      if (!was) {
-        box.node.animate(
-          [
-            { opacity: 0, transform: 'translateY(8px) scale(0.96)' },
-            { opacity: 1, transform: 'none' },
-          ],
-          { duration: 260, easing: SPRING },
-        );
-      } else if (was.left !== box.left || was.top !== box.top) {
-        const move = `translate(${was.left - box.left}px, ${was.top - box.top}px)`;
-        box.node.animate([{ transform: move }, { transform: 'none' }], {
-          duration: 240,
-          easing: EASE,
-        });
-      }
-    }
+    for (const [id, box] of now)
+      if (!old.has(id))
+        box.node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' });
     const origin = root.getBoundingClientRect();
     for (const [id, box] of old) {
       if (now.has(id) || box.node.isConnected) continue;
@@ -120,7 +102,7 @@ export function useListMotion<T extends HTMLElement>(): RefObject<T | null> {
         box.width,
         box.height,
       );
-      playExit(copyOf(box.node), rect, 'scale(0.94)');
+      playExit(copyOf(box.node), rect, 'translateX(-10px)');
     }
   });
   return list;
@@ -128,7 +110,7 @@ export function useListMotion<T extends HTMLElement>(): RefObject<T | null> {
 
 /**
  * Keeps a marker element on top of the active child of `container`, so it slides instead of
- * jumping. Position and size are written as CSS variables.
+ * jumping. Position and width are written as CSS variables.
  */
 export function useSlidingMarker(
   container: RefObject<HTMLElement | null>,
@@ -142,9 +124,7 @@ export function useSlidingMarker(
       const el = root.querySelector<HTMLElement>(activeSelector);
       if (!el) return;
       root.style.setProperty('--mx', `${el.offsetLeft}px`);
-      root.style.setProperty('--my', `${el.offsetTop}px`);
-      root.style.setProperty('--mw', `${el.offsetWidth}px`);
-      root.style.setProperty('--mh', `${el.offsetHeight}px`);
+      root.style.setProperty('--mw', `${el.offsetWidth}`);
     };
     place();
     const observer = new ResizeObserver(place);

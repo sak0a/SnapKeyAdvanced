@@ -2,56 +2,42 @@
 :root {
   color-scheme: light dark;
 
-  /* Surfaces: graphite in the dark theme, machined aluminium in the light one. */
-  --bg: light-dark(#e3e7e6, #0e1112);
-  --canvas: light-dark(#eef1f0, #131718);
-  --surface: light-dark(#fbfcfc, #1a1f20);
-  --raised: light-dark(#ffffff, #242b2c);
-  --hover: light-dark(rgb(22 48 42 / 0.07), rgb(214 240 232 / 0.07));
-  --line: light-dark(rgb(24 44 40 / 0.13), rgb(214 240 232 / 0.09));
-  --line-strong: light-dark(#81908c, #64736f);
-  --rim: light-dark(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.06));
-  --text: light-dark(#15201e, #e8efed);
-  --muted: light-dark(#4f5f5b, #9caba7);
+  /* Ink on paper; only signals have color. */
+  --bg: light-dark(#f5f5f3, #0c0d0f);
+  --cell: light-dark(#e5e6e4, #1b1d21);
+  --hover: light-dark(#dadcd9, #2a2d33);
+  --float: light-dark(#ffffff, #17191d);
+  --line: light-dark(rgb(17 18 20 / 0.14), rgb(241 241 238 / 0.14));
+  --line-strong: light-dark(#7d8087, #6a6e77);
+  --text: light-dark(#111214, #f1f1ee);
+  --muted: light-dark(#585b62, #9b9ea6);
 
-  /* Light that means something: green is the key itself, blue is what it becomes. */
-  --accent: light-dark(#08704b, #46e0a0);
-  --accent-strong: light-dark(#065a3c, #74edbb);
-  --on-accent: light-dark(#ffffff, #04241a);
-  --accent-soft: light-dark(#d5eee3, #17352b);
-  --second: light-dark(#1d5fb0, #8ec5ff);
-  --on-second: light-dark(#ffffff, #08203a);
-  --second-soft: light-dark(#dbe8f8, #1a2d42);
-  --warn: light-dark(#835000, #f3bd5e);
-  --warn-soft: light-dark(#fbefd8, #2f2714);
-  --danger: light-dark(#ad2417, #ff9185);
-  --danger-soft: light-dark(#fbe6e2, #381c19);
+  /* As on an oscilloscope: channel 1 is the key that is pressed, channel 2 what comes out. */
+  --ch1: light-dark(#ffc800, #ffd21f);
+  --on-ch1: #14120a;
+  --ch2: light-dark(#0070a8, #62d4ff);
+  --on-ch2: light-dark(#ffffff, #06151c);
+  /* Channel 1 as a line or text: yellow is invisible on paper, so it is ink there. */
+  --ch1-line: light-dark(#111214, #ffd21f);
+  --focus: light-dark(#0050d8, #ffffff);
 
-  --g0: light-dark(#1c62c4, #7db4ff);
-  --g1: light-dark(#ab4800, #ffa865);
-  --g2: light-dark(#7440c4, #c3a1ff);
-  --g3: light-dark(#0b7280, #5fd4e2);
-  --g4: light-dark(#b52a72, #ff94c4);
-  --g5: light-dark(#735b00, #e8d25c);
-  --on-group: light-dark(#ffffff, #10151a);
+  --warn: light-dark(#8a4b00, #ffb454);
+  --danger: light-dark(#b3200f, #ff8d7d);
 
-  --r-s: 6px;
-  --r-m: 10px;
-  --r-l: 16px;
-  --shadow-1:
-    0 1px 1px light-dark(rgb(20 40 36 / 0.08), rgb(0 0 0 / 0.3)),
-    0 4px 12px light-dark(rgb(20 40 36 / 0.06), rgb(0 0 0 / 0.2));
-  --shadow-2:
-    0 2px 4px light-dark(rgb(20 40 36 / 0.1), rgb(0 0 0 / 0.35)),
-    0 18px 48px light-dark(rgb(20 40 36 / 0.2), rgb(0 0 0 / 0.55));
+  --g0: light-dark(#1c5fd0, #7fb0ff);
+  --g1: light-dark(#b04a00, #ff9d57);
+  --g2: light-dark(#7a3fd0, #bd9bff);
+  --g3: light-dark(#04777a, #4fd8cf);
+  --g4: light-dark(#bd2473, #ff86bd);
+  --g5: light-dark(#746000, #dfce5a);
 
-  --fast: 140ms;
-  --mid: 220ms;
+  --page: 28px;
+  --fast: 120ms;
+  --mid: 200ms;
   --out: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --spring: cubic-bezier(0.3, 1.5, 0.55, 1);
 
   --display: 'Segoe UI Variable Display', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
-  --mono: 'Cascadia Code', 'Cascadia Mono', Consolas, ui-monospace, monospace;
+  --mono: 'Cascadia Mono', 'Cascadia Code', Consolas, ui-monospace, monospace;
 
   font:
     13px/20px 'Segoe UI Variable Text',
@@ -117,12 +103,13 @@ h2 {
   font-weight: 600;
 }
 h1 {
-  font-size: 18px;
-  line-height: 24px;
-  letter-spacing: -0.012em;
+  font-size: 38px;
+  line-height: 44px;
+  letter-spacing: -0.035em;
 }
 h2 {
-  font-size: 14px;
+  font-size: 15px;
+  letter-spacing: -0.01em;
 }
 h3 {
   font-size: 13px;
@@ -135,20 +122,28 @@ textarea {
   font: inherit;
   color: inherit;
 }
-svg {
+button {
+  touch-action: manipulation;
+}
+svg,
+img {
   flex: none;
+  -webkit-user-drag: none;
+}
+/* What is drawn on a control never becomes a target of its own. */
+:is(button, label) :is(svg, span, kbd) {
+  pointer-events: none;
 }
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
-#main:focus-visible,
-h2:focus-visible {
+[tabindex='-1']:focus-visible {
   outline: none;
 }
 ::selection {
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--ch1);
+  color: var(--on-ch1);
 }
 
 /* --- utilities */
@@ -166,9 +161,9 @@ h2:focus-visible {
   top: 8px;
   left: 8px;
   padding: 8px 14px;
-  border-radius: var(--r-s);
-  background: var(--accent);
-  color: var(--on-accent);
+  border-radius: 18px;
+  background: var(--ch1);
+  color: var(--on-ch1);
   font-weight: 600;
   transform: translateY(-60px);
 }
@@ -192,9 +187,10 @@ h2:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 .eyebrow {
+  margin-bottom: 8px;
   color: var(--muted);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 400;
 }
 .ghost {
   position: fixed;
@@ -224,31 +220,9 @@ h2:focus-visible {
   line-height: 28px;
 }
 
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-}
 @keyframes fade {
   from {
     opacity: 0;
-  }
-}
-@keyframes pop {
-  from {
-    opacity: 0;
-    transform: scale(0.9);
-  }
-}
-@keyframes pulse {
-  from {
-    opacity: 0.7;
-    transform: scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: scale(var(--pulse, 2.4));
   }
 }
 @keyframes spin {

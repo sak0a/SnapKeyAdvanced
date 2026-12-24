@@ -14,7 +14,7 @@ interface Props {
 
 const ORIGINS = { manual: 'set by you', detected: 'detected', fallback: 'default' };
 
-/** The small screen above the number pad: details of one key, or the layout when idle. */
+/** Two lines of text above the number pad: details of one key, or the layout when idle. */
 export function BoardDisplay({ layout, profile, code, dropTarget, live }: Props) {
   const name = (k: KeyCode) => keyName(k, layout);
   let top: string;
@@ -33,22 +33,22 @@ export function BoardDisplay({ layout, profile, code, dropTarget, live }: Props)
       profile.bindings.find((b) => b.from === code);
     const group = profile.groups.find((g) => g.keys.includes(code));
     top = code;
-    side = group?.name ?? '';
+    side = group?.name ?? (binding ? '' : 'not bound');
     main = binding
       ? `${name(code)} → ${name(binding.to)}${binding.enabled ? '' : ' (off)'}`
-      : `${name(code)} · not bound`;
+      : name(code);
   } else {
     top = `${layout.name} · ${ORIGINS[layout.origin]}`;
     main = layout.iso ? 'ISO, 105 keys' : 'ANSI, 104 keys';
   }
 
   return (
-    <div className="oled" data-testid="board-display">
-      <span className="oled-top">
-        <span>{top}</span>
-        {side && <span className="oled-side">{side}</span>}
+    <div className="readout" data-testid="board-display">
+      <span className="readout-main">{main}</span>
+      <span className="readout-top">
+        {top}
+        {side && ` · ${side}`}
       </span>
-      <span className="oled-main">{main}</span>
     </div>
   );
 }

@@ -79,10 +79,8 @@ export function ProfilesView() {
     <div className="view">
       <section aria-labelledby="profiles-title">
         <div className="section-head">
-          <h2 id="profiles-title">
-            Your profiles <span className="count">{profiles.length}</span>
-          </h2>
-          <Button icon={Plus} variant="primary" disabled={full} onClick={create}>
+          <h2 id="profiles-title">Your profiles</h2>
+          <Button icon={Plus} disabled={full} onClick={create}>
             New profile
           </Button>
         </div>
@@ -90,12 +88,7 @@ export function ProfilesView() {
           {profiles.map((p) => {
             const active = p.id === config.activeProfileId;
             return (
-              <li
-                key={p.id}
-                className="profile-card"
-                data-flip={p.id}
-                data-active={active || undefined}
-              >
+              <li key={p.id} className="profile" data-flip={p.id} data-active={active || undefined}>
                 <MiniBoard profile={p} layout={layout} />
                 {renaming === p.id ? (
                   <div
@@ -171,9 +164,9 @@ export function ProfilesView() {
         </ul>
       </section>
 
-      <section aria-labelledby="transfer-title">
+      <section className="block" aria-labelledby="transfer-title">
         <h2 id="transfer-title">Import and export</h2>
-        <div className="card action-list">
+        <div className="block-body rows">
           <ActionRow
             title="Import a configuration"
             text="Replaces all profiles and settings. Files from version 3 are converted, and you can review everything first."

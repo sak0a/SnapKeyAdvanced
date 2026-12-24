@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { createBackend } from './backend';
+import { forgiveSlips } from './motion/forgiveSlips';
 import { createAppStore, setAppStore } from './state/store';
 import './styles/base.css';
 import './styles/shell.css';
@@ -13,6 +14,8 @@ const store = createAppStore(await createBackend());
 setAppStore(store);
 // The shell opens the window with e.g. `#engine` to start on that view.
 store.getState().navigate(location.hash.slice(1));
+
+forgiveSlips();
 
 const root = document.documentElement.dataset;
 void store

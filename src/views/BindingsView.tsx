@@ -1,17 +1,9 @@
-import {
-  ArrowLeftRight,
-  ArrowRight,
-  Check,
-  Keyboard as KeyboardIcon,
-  Pencil,
-  Plus,
-  Trash2,
-} from 'lucide-react';
+import { Pencil, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { Arc } from '../components/Arcs';
 import { Keyboard, type KeyMark } from '../components/Keyboard';
-import { KeyCap } from '../components/KeyCap';
-import { Button, Empty, IconButton, Notice, Switch } from '../components/ui';
+import { KeyPair } from '../components/KeyCap';
+import type { Trace } from '../components/Traces';
+import { Button, Empty, IconButton, Switch } from '../components/ui';
 import { activeProfile, newId, withActiveProfile } from '../domain/config';
 import { boardFor, keyName } from '../domain/keyboard';
 import type { Binding, Config, KeyCode } from '../domain/types';
@@ -64,7 +56,7 @@ export function BindingsView() {
   const [rowError, setRowError] = useState<{ id: string; text: string } | null>(null);
   /** Binding under the pointer or with focus; its keys light up on the board. */
   const [spotId, setSpotId] = useState<string | null>(null);
-  const listTitle = useRef<HTMLHeadingElement>(null);
+  const listSection = useRef<HTMLElement>(null);
   const list = useListMotion<HTMLUListElement>();
   const board = useRef<HTMLDivElement>(null);
   const name = (code: KeyCode) => keyName(code, layout);
@@ -103,6 +95,18 @@ export function BindingsView() {
     setDraft(EMPTY);
     setSlot('from');
     setCapturing(false);
+  };
+
+  /** A click on the board: chooses a key, or lets go of one that is already chosen. */
+  const pick = (code: KeyCode) => {
+    if (code === draft.from && (draft.to === null || draft.id !== null)) {
+      clear();
+      announce('Nothing chosen');
+    } else if (code === draft.to && slot === 'to') {
+      setCapturing(false);
+      setDraft((d) => ({ ...d, to: null }));
+      announce('Target cleared');
+    } else choose(code);
   };
 
   const commit = () => {
@@ -148,7 +152,7 @@ export function BindingsView() {
       withActiveProfile(c, (p) => ({ ...p, bindings: p.bindings.filter((x) => x.id !== b.id) })),
     );
     if (draft.id === b.id) clear();
-    listTitle.current?.focus();
+    listSection.current?.focus({ preventScroll: true });
   };
 
   const marks: Partial<Record<KeyCode, KeyMark>> = {};
@@ -158,12 +162,12 @@ export function BindingsView() {
   const chained = profile.bindings.find((b) => b.enabled && b.from === draft.to);
   const spot = profile.bindings.find((b) => b.id === spotId);
   const choosing = draft.from !== null || draft.to !== null;
-  let arc: Arc | null = null;
-  if (spot) arc = { from: spot.from, to: spot.to, off: !spot.enabled };
+  let trace: Trace | null = null;
+  if (spot) trace = { from: spot.from, to: spot.to, off: !spot.enabled };
   else if (draft.from && draft.to && draft.from !== draft.to)
-    arc = { from: draft.from, to: draft.to };
+    trace = { from: draft.from, to: draft.to };
 
-  let hint = 'Click a key, or drag one onto another.';
+  let hint = 'Click a key, then the key it should act as. Or drag one onto the other.';
   if (draft.from && !draft.to) hint = `Now choose what ${name(draft.from)} should act as.`;
   else if (draft.from && draft.to) {
     hint = `Pressing ${name(draft.from)} will act as ${name(draft.to)}.`;
@@ -178,176 +182,142 @@ export function BindingsView() {
         if (e.code === 'Escape' && !capturing) clear();
       }}
     >
-      <div ref={board} className="board-stage">
+      <div ref={board}>
         <Keyboard
           layout={layout}
           profile={profile}
           label="Keyboard, choose keys for a binding"
           hint="Use the arrow keys to move between keys and Enter to choose one."
           marks={choosing ? marks : undefined}
-          arc={arc}
-          onPick={choose}
+          trace={trace}
+          onPick={pick}
           onConnect={connect}
+          onClear={clear}
         />
       </div>
 
-      <section
-        className="composer"
-        data-capturing={capturing || undefined}
-        aria-label={draft.id ? 'Edit binding' : 'New binding'}
-      >
-        <SlotButton
-          label="Key"
-          role="from"
-          value={draft.from && name(draft.from)}
-          active={slot === 'from'}
-          capturing={capturing && slot === 'from'}
-          onClick={() => setSlot('from')}
-        />
-        {draft.id ? (
-          <span className="slot-link">
-            <ArrowRight size={18} aria-hidden />
-          </span>
-        ) : (
-          <label
-            className="slot-link"
-            data-tip={draft.swap ? 'Swaps both keys' : 'One way. Click to swap both keys'}
-          >
-            <input
-              type="checkbox"
-              aria-label="Swap both keys"
-              checked={draft.swap}
-              onChange={(e) => {
-                const swap = e.target.checked;
-                setDraft((d) => ({ ...d, swap }));
-              }}
+      <div className="lower">
+        <section
+          className="composer"
+          data-ready={(draft.from && draft.to && errors.length === 0) || undefined}
+          aria-label={draft.id ? 'Edit binding' : 'New binding'}
+        >
+          <div className="route">
+            <Node
+              label="Key"
+              role="from"
+              value={draft.from && name(draft.from)}
+              active={slot === 'from'}
+              capturing={capturing && slot === 'from'}
+              onClick={() => setSlot('from')}
             />
-            {draft.swap ? (
-              <ArrowLeftRight key="swap" size={18} aria-hidden />
+            <RouteLink
+              swap={draft.swap}
+              fixed={draft.id !== null}
+              onChange={(swap) => setDraft((d) => ({ ...d, swap }))}
+            />
+            <Node
+              label="Acts as"
+              role="to"
+              value={draft.to && name(draft.to)}
+              active={slot === 'to'}
+              capturing={capturing && slot === 'to'}
+              onClick={() => setSlot('to')}
+            />
+          </div>
+          <div className="composer-side">
+            {errors[0] ? (
+              <p className="field-error" role="alert">
+                {errors[0].message}
+              </p>
             ) : (
-              <ArrowRight key="one" size={18} aria-hidden />
+              <p className="hint">
+                {capturing && engineRunning
+                  ? 'Remapping is on, so keys that are already mapped arrive here as their target.'
+                  : hint}
+              </p>
             )}
-            <span aria-hidden>{draft.swap ? 'Swap' : 'One way'}</span>
-          </label>
-        )}
-        <SlotButton
-          label="Acts as"
-          role="to"
-          value={draft.to && name(draft.to)}
-          active={slot === 'to'}
-          capturing={capturing && slot === 'to'}
-          onClick={() => setSlot('to')}
-        />
-        <div className="composer-text">
-          {errors[0] ? (
-            <p className="field-error" role="alert">
-              {errors[0].message}
-            </p>
-          ) : (
-            <p className="hint">{hint}</p>
-          )}
-        </div>
-        <div className="composer-actions">
-          <Button
-            icon={KeyboardIcon}
-            aria-pressed={capturing}
-            onClick={() => setCapturing((c) => !c)}
-          >
-            {capturing ? 'Cancel (Esc)' : 'Press a key'}
-          </Button>
-          {choosing && (
-            <Button variant="ghost" onClick={clear}>
-              {draft.id ? 'Cancel' : 'Clear'}
-            </Button>
-          )}
-          <Button
-            variant="primary"
-            icon={draft.id ? Check : Plus}
-            disabled={!draft.from || !draft.to || errors.length > 0}
-            onClick={commit}
-          >
-            {draft.id ? 'Save change' : 'Add binding'}
-          </Button>
-        </div>
-        {capturing && engineRunning && (
-          <Notice tone="warning">
-            Remapping is on, so keys that are already mapped arrive here as their target.
-          </Notice>
-        )}
-      </section>
-
-      <section aria-labelledby="bindings-title">
-        <h2 id="bindings-title" ref={listTitle} tabIndex={-1}>
-          Bindings <span className="count">{profile.bindings.length}</span>
-        </h2>
-        {profile.bindings.length === 0 && (
-          <Empty
-            title="No bindings in this profile yet"
-            action={
-              <Button icon={KeyboardIcon} onClick={() => setCapturing(true)}>
-                Press the first key
-              </Button>
-            }
-          >
-            Drag a key onto another one, or press the key you want to change. Bound keys light up on
-            the board.
-          </Empty>
-        )}
-        <ul ref={list} className="binding-list" aria-labelledby="bindings-title">
-          {profile.bindings.map((b) => {
-            const pair = `${name(b.from)} to ${name(b.to)}`;
-            const onBoard = boardFor(layout).some((k) => k.code === b.from);
-            return (
-              <li
-                key={b.id}
-                className="binding"
-                data-flip={b.id}
-                data-off={!b.enabled || undefined}
-                data-editing={draft.id === b.id || undefined}
-                onPointerEnter={() => setSpotId(b.id)}
-                onPointerLeave={() => setSpotId(null)}
-                onFocus={() => setSpotId(b.id)}
-                onBlur={() => setSpotId(null)}
+            {/* The capture button never moves; the others appear next to it. */}
+            <div className="composer-actions">
+              <Button
+                className="btn capture"
+                aria-pressed={capturing}
+                onClick={() => setCapturing((c) => !c)}
               >
-                <span className="binding-pair">
-                  <KeyCap code={b.from} layout={layout} />
-                  <ArrowRight className="pair-arrow" size={14} aria-hidden />
-                  <span className="sr-only">acts as</span>
-                  <KeyCap code={b.to} layout={layout} />
+                {capturing ? 'Cancel (Esc)' : 'Press a key'}
+              </Button>
+              {draft.from && draft.to && (
+                <Button variant="primary" disabled={errors.length > 0} onClick={commit}>
+                  {draft.id ? 'Save change' : 'Add binding'}
+                </Button>
+              )}
+              {choosing && (
+                <Button variant="ghost" onClick={clear}>
+                  {draft.id ? 'Cancel' : 'Clear'}
+                </Button>
+              )}
+            </div>
+          </div>
+        </section>
+
+        <section ref={listSection} className="scroll" tabIndex={-1} aria-label="Bindings">
+          {profile.bindings.length === 0 && (
+            <Empty title="No bindings in this profile yet">
+              Bound keys fill with color and a wire leads to the key they act as.
+            </Empty>
+          )}
+          <ul ref={list} className="rows binding-list" aria-label="Bindings">
+            {profile.bindings.map((b) => {
+              const pair = `${name(b.from)} to ${name(b.to)}`;
+              const onBoard = boardFor(layout).some((k) => k.code === b.from);
+              return (
+                <li
+                  key={b.id}
+                  className="binding"
+                  data-flip={b.id}
+                  data-off={!b.enabled || undefined}
+                  data-editing={draft.id === b.id || undefined}
+                  onPointerEnter={() => setSpotId(b.id)}
+                  onPointerLeave={() => setSpotId(null)}
+                  onFocus={() => setSpotId(b.id)}
+                  onBlur={() => setSpotId(null)}
+                >
+                  <KeyPair from={b.from} to={b.to} layout={layout} />
                   {!onBoard && <span className="muted">not on this board</span>}
-                </span>
-                <span className="binding-tools">
-                  <IconButton
-                    icon={Pencil}
-                    label={`Edit ${pair}`}
-                    onClick={() => {
-                      setDraft({ id: b.id, from: b.from, to: b.to, swap: false });
-                      setSlot('to');
-                      announce(`Editing ${pair}. Choose a new target.`);
-                    }}
-                  />
-                  <IconButton icon={Trash2} label={`Delete ${pair}`} onClick={() => remove(b)} />
-                </span>
-                <Switch
-                  checked={b.enabled}
-                  label={`Enable ${pair}`}
-                  onChange={(on) => setEnabled(b, on)}
-                />
-                {rowError?.id === b.id && (
-                  <span className="field-error" role="alert">
-                    {rowError.text}
+                  <span className="binding-tools">
+                    <IconButton
+                      icon={Pencil}
+                      label={`Edit ${pair}`}
+                      onClick={() => {
+                        setDraft({ id: b.id, from: b.from, to: b.to, swap: false });
+                        setSlot('to');
+                        announce(`Editing ${pair}. Choose a new target.`);
+                      }}
+                    />
+                    <IconButton icon={Trash2} label={`Delete ${pair}`} onClick={() => remove(b)} />
                   </span>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+                  <Switch
+                    checked={b.enabled}
+                    label={`Enable ${pair}`}
+                    onChange={(on) => setEnabled(b, on)}
+                  />
+                  {rowError?.id === b.id && (
+                    <span className="field-error" role="alert">
+                      {rowError.text}
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      </div>
     </div>
   );
 }
 
-function SlotButton(p: {
+/** One end of the binding being edited, drawn like a key on the board. */
+function Node(p: {
   label: string;
   role: Slot;
   value: string | null;
@@ -355,19 +325,49 @@ function SlotButton(p: {
   capturing: boolean;
   onClick: () => void;
 }) {
+  const text = p.capturing ? 'Press' : p.value;
   return (
     <button
       type="button"
-      className="slot"
+      className="node"
       data-role={p.role}
-      aria-pressed={p.active}
+      data-filled={p.value !== null || undefined}
       data-capturing={p.capturing || undefined}
+      aria-pressed={p.active}
       onClick={p.onClick}
     >
-      <span className="slot-label">{p.label}</span>
-      <span key={p.value} className="slot-value" data-empty={!p.value || undefined}>
-        {p.capturing ? 'Press a key' : (p.value ?? 'Choose')}
+      <span className="node-disc">
+        <span className="node-value" data-long={(text && text.length > 2) || undefined}>
+          {text ?? <span className="sr-only">not chosen</span>}
+        </span>
       </span>
+      <span className="node-label">{p.label}</span>
     </button>
+  );
+}
+
+/** The wire between both ends. Clicking it makes the binding a swap. */
+function RouteLink(p: { swap: boolean; fixed: boolean; onChange: (swap: boolean) => void }) {
+  const wire = (
+    <svg viewBox="0 0 88 24" aria-hidden>
+      <path className="link-line" d="M4 12H84" />
+      <path className="link-head" d="M77 6L84 12L77 18" />
+      {p.swap && <path className="link-head" data-back d="M11 6L4 12L11 18" />}
+    </svg>
+  );
+  if (p.fixed) return <span className="link">{wire}</span>;
+  return (
+    <label className="link" data-tip={p.swap ? 'Swaps both keys' : 'One way. Click to swap both'}>
+      <input
+        type="checkbox"
+        aria-label="Swap both keys"
+        checked={p.swap}
+        onChange={(e) => p.onChange(e.target.checked)}
+      />
+      {wire}
+      <span className="node-label" aria-hidden>
+        {p.swap ? 'Swap' : 'One way'}
+      </span>
+    </label>
   );
 }

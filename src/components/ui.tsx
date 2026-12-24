@@ -1,7 +1,6 @@
 import { CircleAlert, Info, TriangleAlert, type LucideIcon } from 'lucide-react';
 import { useId, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { LIMITS, type ValidationError } from '../domain/types';
-import { useSlidingMarker } from '../motion/motion';
 
 interface ButtonProps extends ComponentProps<'button'> {
   variant?: 'default' | 'primary' | 'danger' | 'ghost';
@@ -75,9 +74,6 @@ export function Switch({
       <span className="switch-track">
         <span className="switch-thumb" />
       </span>
-      <span className="switch-text" aria-hidden>
-        {checked ? 'On' : 'Off'}
-      </span>
     </button>
   );
 }
@@ -97,12 +93,9 @@ export function Segmented<T extends string>({
   onChange,
 }: SegmentedProps<T>) {
   const name = useId();
-  const root = useRef<HTMLFieldSetElement>(null);
-  useSlidingMarker(root, 'label:has(:checked)', `${value} ${options.map((o) => o.label).join()}`);
   return (
-    <fieldset ref={root} className="segmented">
+    <fieldset className="segmented">
       <legend className="sr-only">{legend}</legend>
-      <span className="segmented-thumb" aria-hidden />
       {options.map(({ icon: Icon, ...o }) => (
         <label key={o.value}>
           <input
@@ -229,11 +222,7 @@ export function NameField({
 export function Empty(p: { title: string; children: ReactNode; action?: ReactNode }) {
   return (
     <div className="empty-state">
-      <span className="empty-art" aria-hidden>
-        <i />
-        <i />
-      </span>
-      <div className="grow">
+      <div>
         <p className="empty-title">{p.title}</p>
         <p className="muted">{p.children}</p>
       </div>

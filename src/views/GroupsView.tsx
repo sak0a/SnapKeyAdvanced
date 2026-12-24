@@ -1,6 +1,7 @@
-import { Check, FlaskConical, Plus, Trash2, X } from 'lucide-react';
+import { Plus, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { Keyboard, type KeyMark } from '../components/Keyboard';
+import { GroupRing } from '../components/KeyShape';
 import { Button, Empty, IconButton, NameField, Segmented } from '../components/ui';
 import { activeProfile, newId, RESOLUTIONS, uniqueName, withActiveProfile } from '../domain/config';
 import { keyName } from '../domain/keyboard';
@@ -9,7 +10,16 @@ import { useLayout } from '../hooks/useLayout';
 import { useListMotion } from '../motion/motion';
 import { useApp } from '../state/store';
 
-const COLORS = ['Blue', 'Orange', 'Violet', 'Teal', 'Pink', 'Yellow'];
+/** Line patterns, by the `color` index of the group. */
+const MARKS = [
+  'Blue, dotted',
+  'Orange, dashed',
+  'Violet, double',
+  'Teal, four arcs',
+  'Pink, dash-dot',
+  'Yellow, two arcs',
+];
+const SWATCH = { code: '', x: 0, y: 0, w: 1, h: 1 };
 
 export function GroupsView() {
   const config = useApp((s) => s.config);
@@ -70,7 +80,7 @@ export function GroupsView() {
       ),
       keys: [],
       resolution: 'lastInput',
-      color: profile.groups.length % COLORS.length,
+      color: profile.groups.length % MARKS.length,
     });
     announce('New group. Choose at least 2 keys on the board.');
   };
@@ -106,90 +116,23 @@ export function GroupsView() {
         hint="Use the arrow keys to move between keys and Enter to add or remove one."
         marks={marks}
         markColor={group?.color}
+        markNumber={draft ? profile.groups.length + 1 : undefined}
         onPick={toggleKey}
       />
-      {error ? (
-        <p className="board-note field-error" role="alert">
-          {error}
-        </p>
-      ) : (
-        <p className="board-note">
-          <FlaskConical size={14} aria-hidden />
-          <span>
-            <strong>Simulator only.</strong> Groups are evaluated in the Test bench and are never
-            applied to live input.
-          </span>
-        </p>
-      )}
 
-      <div className="split">
-        <section aria-labelledby="groups-title">
-          <div className="section-head">
-            <h2 id="groups-title">
-              Groups <span className="count">{profile.groups.length}</span>
-            </h2>
-            <Button
-              id="new-group"
-              icon={Plus}
-              disabled={draft !== null || profile.groups.length >= LIMITS.groups}
-              onClick={start}
-            >
-              New group
-            </Button>
-          </div>
-          {profile.groups.length === 0 && !draft && (
-            <Empty title="No groups in this profile">
-              Group opposing keys, such as left and right, to see in the test bench which one wins.
-            </Empty>
-          )}
-          <ul ref={list} className="select-list" aria-labelledby="groups-title">
-            {profile.groups.map((g, i) => (
-              <li key={g.id} data-flip={g.id}>
-                <button
-                  type="button"
-                  aria-pressed={!draft && g.id === saved?.id}
-                  onClick={() => {
-                    setSelectedId(g.id);
-                    setDraft(null);
-                    setError(null);
-                  }}
-                >
-                  <span className="group-chip" data-color={g.color} aria-hidden>
-                    {i + 1}
-                  </span>
-                  <span className="grow">{g.name}</span>
-                  <span className="mini-caps">
-                    {g.keys.map((k) => (
-                      <kbd key={k} className="keycap">
-                        {keyName(k, layout)}
-                      </kbd>
-                    ))}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        {group && (
+      <div className="lower">
+        {group ? (
           <section
             key={group.id}
-            className="card form"
+            className="form"
             aria-label={draft ? 'New group' : `Group ${group.name}`}
           >
-            <div className="name-row">
-              <div className="grow">
-                <NameField
-                  key={group.id}
-                  label="Name"
-                  value={group.name}
-                  onCommit={(name) => update(`Rename group to ${name}`, { name })}
-                />
-              </div>
-              {!draft && (
-                <IconButton icon={Trash2} label="Delete group" onClick={() => remove(group)} />
-              )}
-            </div>
+            <NameField
+              key={group.id}
+              label="Name"
+              value={group.name}
+              onCommit={(name) => update(`Rename group to ${name}`, { name })}
+            />
             <div className="field">
               <span className="field-label">Keys</span>
               <div className="chips">
@@ -211,7 +154,7 @@ export function GroupsView() {
               </div>
             </div>
             <div className="field">
-              <span className="field-label">Resolution</span>
+              <span className="field-label">Winner</span>
               <div>
                 <Segmented<Resolution>
                   legend="Resolution when several keys are held"
@@ -230,10 +173,10 @@ export function GroupsView() {
               </div>
             </div>
             <div className="field">
-              <span className="field-label">Color</span>
+              <span className="field-label">Mark</span>
               <fieldset className="swatches">
-                <legend className="sr-only">Color</legend>
-                {COLORS.map((label, color) => (
+                <legend className="sr-only">Mark</legend>
+                {MARKS.map((label, color) => (
                   <label key={label} title={label}>
                     <input
                       type="radio"
@@ -241,18 +184,35 @@ export function GroupsView() {
                       aria-label={label}
                       checked={group.color === color}
                       onChange={() =>
-                        update(`Color ${group.name} ${label.toLowerCase()}`, { color })
+                        update(`Mark ${group.name} ${label.toLowerCase()}`, { color })
                       }
                     />
-                    <span data-color={color}>
-                      <Check size={13} strokeWidth={3} aria-hidden />
-                    </span>
+                    <svg viewBox="0 0 1 1" aria-hidden>
+                      <GroupRing shape={SWATCH} color={color} />
+                      <circle className="swatch-dot" cx=".5" cy=".5" r=".16" />
+                    </svg>
                   </label>
                 ))}
               </fieldset>
             </div>
-            {draft && (
-              <div className="form-actions">
+          </section>
+        ) : (
+          <Empty title="No groups in this profile">
+            Group opposing keys, such as left and right, to see in the test bench which one wins.
+          </Empty>
+        )}
+
+        <section className="groups-side" aria-label="Groups">
+          <div className="groups-tools">
+            {draft ? (
+              <>
+                <Button
+                  variant="primary"
+                  disabled={draft.keys.length < LIMITS.groupKeysMin}
+                  onClick={create}
+                >
+                  Create group
+                </Button>
                 <Button
                   variant="ghost"
                   onClick={() => {
@@ -262,18 +222,60 @@ export function GroupsView() {
                 >
                   Cancel
                 </Button>
+              </>
+            ) : (
+              <>
                 <Button
-                  variant="primary"
+                  id="new-group"
                   icon={Plus}
-                  disabled={draft.keys.length < LIMITS.groupKeysMin}
-                  onClick={create}
+                  disabled={profile.groups.length >= LIMITS.groups}
+                  onClick={start}
                 >
-                  Create group
+                  New group
                 </Button>
-              </div>
+                {saved && (
+                  <IconButton icon={Trash2} label="Delete group" onClick={() => remove(saved)} />
+                )}
+              </>
             )}
-          </section>
-        )}
+            {error ? (
+              <p className="field-error" role="alert">
+                {error}
+              </p>
+            ) : (
+              <p className="hint">
+                <strong>Simulator only.</strong> Groups run in the Test bench and are never applied
+                to live input.
+              </p>
+            )}
+          </div>
+          <ul ref={list} className="rows select-list" aria-label="Groups">
+            {profile.groups.map((g, i) => (
+              <li key={g.id} data-flip={g.id}>
+                <button
+                  type="button"
+                  aria-pressed={!draft && g.id === saved?.id}
+                  onClick={() => {
+                    setSelectedId(g.id);
+                    setDraft(null);
+                    setError(null);
+                  }}
+                >
+                  <svg className="row-mark" viewBox="0 0 1 1" aria-hidden>
+                    <GroupRing shape={SWATCH} color={g.color} />
+                    <text x=".5" y=".62" textAnchor="middle" fontSize=".34">
+                      {i + 1}
+                    </text>
+                  </svg>
+                  <span className="grow">{g.name}</span>
+                  <span className="row-keys">
+                    {g.keys.map((k) => keyName(k, layout)).join('  ')}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
       </div>
     </div>
   );

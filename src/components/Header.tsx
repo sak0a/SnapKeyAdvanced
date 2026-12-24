@@ -1,33 +1,40 @@
 import { Check, CircleAlert, LoaderCircle, Redo2, Search, Undo2 } from 'lucide-react';
+import { activeProfile } from '../domain/config';
 import { useApp } from '../state/store';
 import { VIEWS, type ViewInfo } from '../views/registry';
+import { ToastHost } from './ToastHost';
 import { IconButton } from './ui';
 
+/** Title of the view, the latest change and what belongs to every view. */
 export function Header() {
   const view = useApp((s) => s.view);
   const setPaletteOpen = useApp((s) => s.setPaletteOpen);
+  const count = useApp((s) => {
+    const profile = activeProfile(s.config);
+    if (view === 'bindings') return profile.bindings.length;
+    if (view === 'groups') return profile.groups.length;
+    return view === 'profiles' ? s.config.profiles.length : null;
+  });
   const info = VIEWS.find((v) => v.id === view) ?? (VIEWS[0] as ViewInfo);
   return (
-    <header className="topbar">
-      <div className="topbar-title" key={view}>
+    <header className="head">
+      <div className="head-title" key={view}>
         <h1 id="view-title">{info.label}</h1>
-        <p>{info.subtitle}</p>
+        {count !== null && (
+          <span className="head-count" aria-hidden>
+            {count}
+          </span>
+        )}
       </div>
-      <button
-        type="button"
-        className="command-button"
-        aria-keyshortcuts="Control+K"
+      <ToastHost />
+      <ProfileAndHistory />
+      <IconButton
+        icon={Search}
+        label="Search commands"
+        keys="Ctrl+K"
         aria-haspopup="dialog"
         onClick={() => setPaletteOpen(true)}
-      >
-        <Search size={14} aria-hidden />
-        <span className="command-text">
-          Search<span className="sr-only"> commands</span>
-        </span>
-        <kbd aria-hidden>Ctrl K</kbd>
-      </button>
-      <ProfileAndHistory />
-      <EnginePill />
+      />
     </header>
   );
 }
@@ -95,29 +102,5 @@ function SaveState() {
       <Icon key={state} size={14} aria-hidden />
       <span className={state === 'error' ? undefined : 'sr-only'}>{text}</span>
     </span>
-  );
-}
-
-function EnginePill() {
-  const engine = useApp((s) => s.engine);
-  const setView = useApp((s) => s.setView);
-  const state = engine?.state ?? 'stopped';
-  const count = engine?.activeBindings ?? 0;
-  return (
-    <button
-      type="button"
-      className="engine-pill"
-      data-state={state}
-      data-tip="Open Remapping"
-      onClick={() => setView('engine')}
-    >
-      <span className="status-light" aria-hidden />
-      <span>
-        {{ running: 'Remapping on', stopped: 'Remapping off', error: 'Remapping error' }[state]}
-        {state === 'running' && (
-          <span className="pill-count">, {`${count} ${count === 1 ? 'binding' : 'bindings'}`}</span>
-        )}
-      </span>
-    </button>
   );
 }

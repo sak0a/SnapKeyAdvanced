@@ -18,6 +18,7 @@ export type InputSource = 'keyboard' | 'board' | 'scenario';
 
 export interface HistoryRow {
   n: number;
+  /** On one clock for all sources, so rows can be compared. */
   tMs: number;
   code: KeyCode;
   down: boolean;
@@ -71,7 +72,6 @@ export function createTestSession(backend: Backend, profile: Profile): TestSessi
   /** Bumped on every reset so late simulator replies are dropped. */
   let generation = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let startedAt: number | null = null;
   let active = profile;
 
   const store = createStore<TestState>()(() => ({
@@ -88,12 +88,10 @@ export function createTestSession(backend: Backend, profile: Profile): TestSessi
   }));
   const { getState, setState } = store;
 
-  const now = () => {
-    startedAt ??= performance.now();
-    return Math.round(performance.now() - startedAt);
-  };
+  const openedAt = performance.now();
+  const now = () => Math.round(performance.now() - openedAt);
 
-  const record = (step: SimStep, source: InputSource) =>
+  const record = (step: SimStep, source: InputSource, base: number) =>
     setState((s) => ({
       result: {
         physicalDown: step.physicalDown,
@@ -105,7 +103,7 @@ export function createTestSession(backend: Backend, profile: Profile): TestSessi
       history: [
         {
           n: s.total + 1,
-          tMs: step.input.tMs,
+          tMs: Math.round(base + step.input.tMs),
           code: step.input.code,
           down: step.input.down,
           source,
@@ -125,7 +123,7 @@ export function createTestSession(backend: Backend, profile: Profile): TestSessi
       if (run !== generation) return;
       try {
         const step = (await backend.simulate(current, events)).steps.at(-1);
-        if (run === generation && step) record(step, source);
+        if (run === generation && step) record(step, source, openedAt);
       } catch (e) {
         if (run === generation) setState({ error: errorMessage(e) });
       }
@@ -190,6 +188,7 @@ export function createTestSession(backend: Backend, profile: Profile): TestSessi
       try {
         const { steps } = await backend.simulate(used, events);
         if (run !== generation) return;
+        const base = performance.now();
         const playStep = (i: number) => {
           const step = steps[i];
           if (!step) return releaseAll();
@@ -197,7 +196,7 @@ export function createTestSession(backend: Backend, profile: Profile): TestSessi
           setState((s) => ({
             held: down ? [...s.held, code] : s.held.filter((k) => k !== code),
           }));
-          record(step, 'scenario');
+          record(step, 'scenario', base);
           const next = steps[i + 1];
           timer = setTimeout(() => playStep(i + 1), next ? next.input.tMs - step.input.tMs : 400);
         };
@@ -209,7 +208,6 @@ export function createTestSession(backend: Backend, profile: Profile): TestSessi
       }
     },
     clear() {
-      startedAt = null;
       setState({ history: [], total: 0, error: null });
     },
     dispose() {

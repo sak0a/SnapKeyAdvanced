@@ -102,7 +102,7 @@ for (const [width, height] of [
       const overflow = await page.evaluate(() =>
         [
           ...document.querySelectorAll(
-            'html, main, .view, .card, .composer, .test-controls, .topbar, .engine',
+            'html, main, .view, .lower, .composer, .form, .groups-side, .test-controls, .signal-panel, .topbar, .head, .engine, .block',
           ),
         ]
           .filter((el) => el.scrollWidth > el.clientWidth + 1)

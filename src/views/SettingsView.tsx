@@ -44,9 +44,9 @@ export function SettingsView() {
 
   return (
     <div className="view">
-      <section aria-labelledby="look-title">
+      <section className="block" aria-labelledby="look-title">
         <h2 id="look-title">Appearance</h2>
-        <div className="card settings">
+        <div className="block-body rows">
           <Row title="Theme" text="System follows your Windows setting.">
             {() => (
               <Segmented<Theme>
@@ -67,12 +67,8 @@ export function SettingsView() {
               <>
                 Changes the letters shown on keys. Bindings stay on the same physical keys.
                 <span className="layout-now">
-                  <span className="mini-caps" aria-hidden>
-                    {PREVIEW.map((code) => (
-                      <kbd key={code} className="keycap">
-                        {legendFor(code, layout).main}
-                      </kbd>
-                    ))}
+                  <span className="layout-keys" aria-hidden>
+                    {PREVIEW.map((code) => legendFor(code, layout).main).join(' ')}
                   </span>
                   {detected ? `Detected: ${detected.name}` : 'No layout detected, using QWERTY'}
                 </span>
@@ -116,9 +112,9 @@ export function SettingsView() {
         </div>
       </section>
 
-      <section aria-labelledby="window-title">
+      <section className="block" aria-labelledby="window-title">
         <h2 id="window-title">Window</h2>
-        <div className="card settings">
+        <div className="block-body rows">
           {toggle(
             'closeToTray',
             'Keep running when closed',
@@ -134,9 +130,9 @@ export function SettingsView() {
         </div>
       </section>
 
-      <section aria-labelledby="data-title">
+      <section className="block" aria-labelledby="data-title">
         <h2 id="data-title">Data</h2>
-        <div className="card settings">
+        <div className="block-body rows">
           {toggle(
             'diagnosticsEnabled',
             'Timing diagnostics',

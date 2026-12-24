@@ -88,8 +88,10 @@ test('captures a pressed key by position and Escape cancels', async ({ page }) =
 
 test('shows validation inline and blocks invalid bindings', async ({ page }) => {
   await open(page, sampleConfig());
+  // Only capture can ask for this: clicking the chosen key again lets go of it.
   await key(page, 'KeyA').click();
-  await key(page, 'KeyA').click();
+  await page.getByRole('button', { name: 'Press a key', exact: true }).click();
+  await page.keyboard.press('KeyA');
   await expect(page.getByRole('alert')).toHaveText('A key cannot be mapped to itself.');
   await expect(page.getByRole('button', { name: 'Add binding' })).toBeDisabled();
   await page.keyboard.press('Escape');
@@ -129,7 +131,7 @@ test('creates, edits and deletes groups', async ({ page }) => {
   await expect(key(page, 'KeyJ')).toHaveAccessibleName(/in group Lean/);
 
   await page.getByRole('radio', { name: 'Neutral' }).check();
-  await page.getByRole('radio', { name: 'Teal' }).check();
+  await page.getByRole('radio', { name: /Teal/ }).check();
   await key(page, 'KeyL').click();
   await expect(page.getByRole('alert')).toContainText('at least 2 keys');
   await key(page, 'KeyK').click();
@@ -188,7 +190,7 @@ test.describe('test bench', () => {
     await open(page);
     await goTo(page, 'Test bench');
     await page.getByRole('button', { name: 'Start test' }).click();
-    await page.getByRole('heading', { name: 'Right now' }).click();
+    await page.getByRole('heading', { name: 'Signal' }).click();
     await expect(page.getByRole('button', { name: 'Start test' })).toBeVisible();
     await page.getByRole('button', { name: 'Start test' }).click();
     await page.getByRole('button', { name: 'Stop test' }).click();
@@ -390,20 +392,80 @@ test('drags one key onto another to bind it, and undoes it from the toast', asyn
   await expect(key(page, 'KeyF')).toHaveAccessibleName(/mapped to O/);
 });
 
+test('chooses, changes and lets go of keys on the board', async ({ page }) => {
+  await open(page, sampleConfig());
+  await key(page, 'KeyA').click();
+  await key(page, 'KeyA').click();
+  await expect(key(page, 'KeyA')).not.toHaveAttribute('data-mark');
+
+  await key(page, 'KeyA').click();
+  await key(page, 'KeyB').click();
+  await key(page, 'KeyN').click();
+  await expect(key(page, 'KeyB')).not.toHaveAttribute('data-mark');
+  await expect(key(page, 'KeyN')).toHaveAttribute('data-mark', 'to');
+  await key(page, 'KeyN').click();
+  await expect(key(page, 'KeyN')).not.toHaveAttribute('data-mark');
+  await expect(key(page, 'KeyA')).toHaveAttribute('data-mark', 'from');
+
+  // Empty canvas clears, but only well away from the keys.
+  const box = await key(page, 'ArrowUp').boundingBox();
+  if (!box) throw new Error('no key');
+  const beside = box.x + box.width;
+  await page.mouse.click(beside + 5, box.y + box.height / 2);
+  await expect(key(page, 'KeyA')).toHaveAttribute('data-mark', 'from');
+  await page.mouse.click(beside + box.width / 2, box.y - box.height / 2);
+  await expect(key(page, 'KeyA')).not.toHaveAttribute('data-mark');
+});
+
+test('a sloppy press on a key is a click, not a drag', async ({ page }) => {
+  await open(page);
+  const box = await key(page, 'KeyF').boundingBox();
+  if (!box) throw new Error('no key');
+  const y = box.y + box.height / 2;
+  // Slips over the edge onto the next key.
+  await page.mouse.move(box.x + box.width - 1, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width + 6, y);
+  await expect(page.getByTestId('board')).not.toHaveAttribute('data-dragging');
+  await page.mouse.up();
+  await expect(key(page, 'KeyF')).toHaveAttribute('data-mark', 'from');
+  await expect(bindingRows(page)).toHaveCount(0);
+  await key(page, 'KeyF').click();
+
+  // A long wiggle inside the key is still a click.
+  await page.mouse.move(box.x + 4, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width - 4, y, { steps: 4 });
+  await page.mouse.up();
+  await expect(key(page, 'KeyF')).toHaveAttribute('data-mark', 'from');
+});
+
+test('shows the test as a trace and as a list', async ({ page }) => {
+  await open(page, sampleConfig());
+  await goTo(page, 'Test bench');
+  await key(page, 'KeyJ').click();
+  await expect(page.locator('.lane-key').first()).toHaveText('J');
+  await expect(page.locator('.lane-active')).toHaveCount(1);
+  const list = page.getByRole('region', { name: 'Input history' });
+  await expect(list.getByRole('listitem')).toHaveCount(2);
+  await page.getByRole('radio', { name: 'List' }).check();
+  await expect(page.locator('.signal')).toHaveCount(0);
+  await expect(list).toContainText('Left Arrow');
+});
+
 test('shows the keys of a binding row on the board', async ({ page }) => {
   await open(page, sampleConfig());
   await page.getByRole('button', { name: 'Edit J to Left Arrow' }).focus();
   await expect(key(page, 'KeyJ')).toHaveAttribute('data-spot', 'from');
   await expect(key(page, 'ArrowLeft')).toHaveAttribute('data-spot', 'to');
-  await expect(page.locator('.arcs .arc')).toHaveCount(1);
+  await expect(page.locator('.trace')).toHaveCount(1);
 });
 
-test('shows key details in the display and in a card', async ({ page }) => {
+test('shows key details in the display', async ({ page }) => {
   await open(page, sampleConfig());
   await expect(page.getByTestId('board-display')).toContainText('US English · detected');
   await key(page, 'KeyJ').hover();
-  await expect(page.getByTestId('board-display')).toHaveText('KeyJJ → Left Arrow');
-  await expect(page.locator('.key-card')).toContainText('Left Arrow');
+  await expect(page.getByTestId('board-display')).toHaveText('J → Left ArrowKeyJ');
 });
 
 test.describe('command palette', () => {

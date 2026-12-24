@@ -6,19 +6,17 @@ import { ConfirmDialog, Dialog } from './components/Dialog';
 import { EngineConsent } from './components/EngineConsent';
 import { Header } from './components/Header';
 import { MigrationDetails } from './components/MigrationDetails';
-import { ToastHost } from './components/ToastHost';
+import { TopBar } from './components/TopBar';
 import { Tooltips } from './components/Tooltips';
 import { Button, IconButton, Notice } from './components/ui';
 import { useAppearance } from './hooks/useAppearance';
 import { useShortcuts } from './hooks/useShortcuts';
-import { useSlidingMarker } from './motion/motion';
 import { useApp, type ViewId } from './state/store';
 import { AboutView } from './views/AboutView';
 import { BindingsView } from './views/BindingsView';
 import { EngineView } from './views/EngineView';
 import { GroupsView } from './views/GroupsView';
 import { ProfilesView } from './views/ProfilesView';
-import { VIEWS } from './views/registry';
 import { SettingsView } from './views/SettingsView';
 import { TestView } from './views/TestView';
 
@@ -52,7 +50,6 @@ function Shell() {
   const composeN = useApp((s) => s.composeN);
   const problem = useApp((s) => s.problem);
   const setProblem = useApp((s) => s.setProblem);
-  const running = useApp((s) => s.engine?.state === 'running');
   const paletteOpen = useApp((s) => s.paletteOpen);
   const detectLayout = useApp((s) => s.detectLayout);
   const View = COMPONENTS[view];
@@ -77,7 +74,7 @@ function Shell() {
         : view;
 
   return (
-    <div className="app" data-running={running || undefined}>
+    <div className="app">
       <a
         className="skip-link"
         href="#main"
@@ -88,9 +85,9 @@ function Shell() {
       >
         Skip to main content
       </a>
-      <Rail />
+      <TopBar />
       <Header />
-      <main ref={main} id="main" tabIndex={-1} aria-labelledby="view-title">
+      <main ref={main} id="main" data-view={view} tabIndex={-1} aria-labelledby="view-title">
         {problem && (
           <Notice
             tone="error"
@@ -102,38 +99,10 @@ function Shell() {
         <MigrationNotice />
         <View key={viewKey} />
       </main>
-      <ToastHost />
       <Tooltips />
       <EngineConsent />
       {paletteOpen && <CommandPalette />}
     </div>
-  );
-}
-
-function Rail() {
-  const view = useApp((s) => s.view);
-  const setView = useApp((s) => s.setView);
-  const list = useRef<HTMLUListElement>(null);
-  useSlidingMarker(list, 'li:has([aria-current])', view);
-  return (
-    <nav className="rail" aria-label="Views">
-      <img src="/appicon.png" alt="" width={34} height={34} />
-      <ul ref={list}>
-        <li className="rail-marker" role="presentation" aria-hidden />
-        {VIEWS.map(({ id, label, icon: Icon }) => (
-          <li key={id} data-view={id}>
-            <button
-              type="button"
-              aria-current={id === view ? 'page' : undefined}
-              onClick={() => setView(id)}
-            >
-              <Icon size={19} strokeWidth={1.75} aria-hidden />
-              <span>{label}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </nav>
   );
 }
 

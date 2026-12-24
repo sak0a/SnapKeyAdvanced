@@ -23,7 +23,7 @@ interface ModalProps {
   children: ReactNode;
 }
 
-/** Native `<dialog>`: inert background, Escape, focus return. Grows out of its opener. */
+/** Native `<dialog>`: inert background, Escape, focus return. */
 export function Modal({ className, onClose, light, label, labelledBy, children }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null);
   useExit(ref, 'scale(0.97)');
@@ -33,10 +33,6 @@ export function Modal({ className, onClose, light, label, labelledBy, children }
     const dialog = ref.current;
     if (!dialog) return;
     dialog.showModal();
-    const from = opener?.getBoundingClientRect();
-    const box = dialog.getBoundingClientRect();
-    if (from && from.width > 0 && from.width < innerWidth / 2)
-      dialog.style.transformOrigin = `${from.left + from.width / 2 - box.left}px ${from.top + from.height / 2 - box.top}px`;
     return () => {
       dialog.close();
       if (opener?.isConnected && opener !== document.body) opener.focus();

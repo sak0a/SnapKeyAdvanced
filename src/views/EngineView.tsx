@@ -1,6 +1,6 @@
-import { Power } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { errorMessage } from '../backend/types';
+import { Breaker } from '../components/Breaker';
 import { ConfirmDialog } from '../components/Dialog';
 import { KeyPair } from '../components/KeyCap';
 import { Button, Empty, Notice } from '../components/ui';
@@ -75,37 +75,47 @@ function SessionCard({ bindings, layout, profileName }: CardProps & { profileNam
 
   return (
     <section className="engine" data-state={state} aria-labelledby="session-title">
-      <button
-        type="button"
-        className="power"
-        disabled={busy || (!running && bindings.length === 0)}
-        onClick={() => (running ? void stop() : start())}
-      >
-        <span className="power-ring" aria-hidden />
-        <span className="power-cap">
-          <Power size={30} strokeWidth={2} aria-hidden />
+      {/* The line from the keyboard to the apps, with the breaker that closes it. */}
+      <div className="circuit">
+        <span className="circuit-end">Keyboard</span>
+        <span className="circuit-line" data-in aria-hidden />
+        <button
+          type="button"
+          className="power"
+          disabled={busy || (!running && bindings.length === 0)}
+          onClick={() => (running ? void stop() : start())}
+        >
+          <Breaker />
           <span>{running ? 'Turn off' : 'Turn on'}</span>
-        </span>
-      </button>
+        </button>
+        <span className="circuit-line" aria-hidden />
+        <span className="circuit-end">All apps</span>
+      </div>
       <div className="engine-body">
-        <h2 id="session-title">
-          {
-            { running: 'Remapping is on', stopped: 'Remapping is off', error: 'Remapping failed' }[
-              state
-            ]
-          }
-        </h2>
-        <p className="muted">
-          {running
-            ? `Bindings of ${profileName} apply in all apps until you turn this off or quit.`
-            : 'Your keyboard works as usual. Nothing is intercepted.'}
-        </p>
-        {engine?.lastError && <Notice tone="error">{engine.lastError}</Notice>}
-        {bindings.length > 0 ? (
-          <>
+        <div>
+          <h2 id="session-title">
+            {
+              {
+                running: 'Remapping is on',
+                stopped: 'Remapping is off',
+                error: 'Remapping failed',
+              }[state]
+            }
+          </h2>
+          <p className="muted">
+            {running
+              ? `Bindings of ${profileName} apply in all apps until you turn this off or quit.`
+              : 'Your keyboard works as usual. Nothing is intercepted.'}
+          </p>
+          {engine?.lastError && <Notice tone="error">{engine.lastError}</Notice>}
+        </div>
+        {running && engine ? (
+          <Stats engine={engine} />
+        ) : bindings.length > 0 ? (
+          <div>
             <h3 className="eyebrow">Enabled bindings in {profileName}</h3>
             <PairList bindings={bindings} layout={layout} />
-          </>
+          </div>
         ) : (
           <Empty
             title="Nothing to turn on yet"
@@ -115,7 +125,6 @@ function SessionCard({ bindings, layout, profileName }: CardProps & { profileNam
           </Empty>
         )}
       </div>
-      {running && engine && <Stats engine={engine} />}
     </section>
   );
 }
@@ -197,44 +206,44 @@ function SystemCard({ bindings, layout }: CardProps) {
   const problem = error ?? status?.lastError;
 
   return (
-    <section className="card" aria-labelledby="system-title">
-      <h2 id="system-title">
-        System-wide remap <span className="tag">Advanced</span>
-      </h2>
-      <p>
-        Writes your bindings to the Windows Scancode Map, so they work for every user and before
-        sign-in, even when SnapKey is closed. Needs administrator approval and a restart.
-      </p>
-      {status?.pendingRestart && (
-        <Notice tone="warning">Restart Windows for the latest change to take effect.</Notice>
-      )}
-      {foreign > 0 && (
-        <Notice tone="warning">
-          {foreign === 1 ? '1 entry was' : `${foreign} entries were`} set by another tool and cannot
-          be shown here. SnapKey does not overwrite them silently.
-        </Notice>
-      )}
-      {problem && <Notice tone="error">{problem}</Notice>}
-      <h3 className="eyebrow">Installed now</h3>
-      {installed.length > 0 ? (
-        <PairList bindings={installed} layout={layout} />
-      ) : (
-        <p className="empty">{status ? 'No system-wide remaps.' : 'Checking…'}</p>
-      )}
-      <div className="row">
-        <Button
-          disabled={busy || !status || bindings.length === 0}
-          onClick={() => setAsking('apply')}
-        >
-          Apply {bindings.length} {bindings.length === 1 ? 'binding' : 'bindings'}
-        </Button>
-        <Button
-          variant="danger"
-          disabled={busy || installed.length === 0}
-          onClick={() => setAsking('clear')}
-        >
-          Remove from Windows
-        </Button>
+    <section className="block" aria-labelledby="system-title">
+      <h2 id="system-title">System-wide remap</h2>
+      <div className="block-body">
+        <p>
+          Writes your bindings to the Windows Scancode Map, so they work for every user and before
+          sign-in, even when SnapKey is closed. Needs administrator approval and a restart.
+        </p>
+        {status?.pendingRestart && (
+          <Notice tone="warning">Restart Windows for the latest change to take effect.</Notice>
+        )}
+        {foreign > 0 && (
+          <Notice tone="warning">
+            {foreign === 1 ? '1 entry was' : `${foreign} entries were`} set by another tool and
+            cannot be shown here. SnapKey does not overwrite them silently.
+          </Notice>
+        )}
+        {problem && <Notice tone="error">{problem}</Notice>}
+        <h3 className="eyebrow">Installed now</h3>
+        {installed.length > 0 ? (
+          <PairList bindings={installed} layout={layout} />
+        ) : (
+          <p className="empty">{status ? 'No system-wide remaps.' : 'Checking…'}</p>
+        )}
+        <div className="row">
+          <Button
+            disabled={busy || !status || bindings.length === 0}
+            onClick={() => setAsking('apply')}
+          >
+            Apply {bindings.length} {bindings.length === 1 ? 'binding' : 'bindings'}
+          </Button>
+          <Button
+            variant="danger"
+            disabled={busy || installed.length === 0}
+            onClick={() => setAsking('clear')}
+          >
+            Remove from Windows
+          </Button>
+        </div>
       </div>
 
       {asking === 'apply' && (

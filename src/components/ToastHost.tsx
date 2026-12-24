@@ -14,7 +14,7 @@ export function ToastHost() {
         {/* A new element per message makes repeated texts announce again. */}
         <span key={message.n}>{message.text}</span>
       </div>
-      {toast && <ToastCard key={toast.n} toast={toast} />}
+      <div className="toast-slot">{toast && <ToastCard key={toast.n} toast={toast} />}</div>
     </>
   );
 }
@@ -24,7 +24,7 @@ function ToastCard({ toast }: { toast: Toast }) {
   const undo = useApp((s) => s.undo);
   const redo = useApp((s) => s.redo);
   const ref = useRef<HTMLDivElement>(null);
-  useExit(ref, 'translateY(6px) scale(0.97)');
+  useExit(ref, 'translateX(6px)');
 
   useEffect(() => {
     let timer = setTimeout(dismiss, TOAST_MS);

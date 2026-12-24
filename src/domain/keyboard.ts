@@ -117,11 +117,9 @@ export function boardFor(layout: BoardLayout): KeyShape[] {
   return layout.iso ? ISO : ANSI;
 }
 
-/** Colorway: letters and digits are light caps, the rest dark, Esc and Enter the accent. */
-export function capTone(code: KeyCode): 'alpha' | 'mod' | 'accent' {
-  if (code === 'Escape' || code === 'Enter') return 'accent';
-  if (code in FIXED && code !== 'Space' && !/^Numpad(\d|Decimal)$/.test(code)) return 'mod';
-  return 'alpha';
+/** Keys that type something stand out; the rest is printed quieter. */
+export function capTone(code: KeyCode): 'alpha' | 'mod' {
+  return code in FIXED && !/^Numpad(\d|Decimal)$/.test(code) ? 'mod' : 'alpha';
 }
 
 export const SUPPORTED_CODES: ReadonlySet<KeyCode> = new Set([...ANSI, ...ISO].map((k) => k.code));

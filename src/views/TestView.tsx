@@ -1,20 +1,13 @@
-import {
-  ArrowDownToLine,
-  ArrowRight,
-  ArrowUpFromLine,
-  Eraser,
-  Play,
-  Radio,
-  Square,
-} from 'lucide-react';
-import { memo, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { ArrowDownToLine, ArrowRight, ArrowUpFromLine, Play, Square } from 'lucide-react';
+import { memo, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useStore } from 'zustand';
 import { Keyboard } from '../components/Keyboard';
-import { Button, Notice } from '../components/ui';
+import { Signal } from '../components/Signal';
+import { Button, Notice, Segmented } from '../components/ui';
 import { activeProfile, RESOLUTIONS } from '../domain/config';
 import { isSupportedCode, keyName, type BoardLayout } from '../domain/keyboard';
 import { SCENARIOS } from '../domain/scenarios';
-import type { KeyCode, Profile } from '../domain/types';
+import type { KeyCode } from '../domain/types';
 import { useLayout } from '../hooks/useLayout';
 import { useApp } from '../state/store';
 import {
@@ -79,6 +72,17 @@ export function TestView() {
     session.press(code, 'keyboard');
   };
 
+  let status: ReactNode =
+    'Your keyboard is not being read. Click a key to press it, or Shift-click to keep it held.';
+  if (capturing)
+    status = (
+      <>
+        <strong>Listening.</strong> Press <kbd className="keycap">Esc</kbd> twice to stop.
+      </>
+    );
+  else if (state.mode === 'playing')
+    status = `${scenario?.description}${state.isSample ? ' Uses a sample setup, because this profile has no matching keys.' : ''}`;
+
   return (
     <div className="view">
       <div
@@ -114,24 +118,18 @@ export function TestView() {
         <div className="test-controls">
           <Button
             ref={startButton}
-            variant={capturing ? 'danger' : 'primary'}
-            icon={capturing ? Square : Radio}
+            className="btn record"
+            variant={capturing ? 'default' : 'primary'}
+            data-on={capturing || undefined}
             disabled={engineRunning}
             onClick={capturing ? stop : start}
           >
+            <span className="record-dot" aria-hidden />
             {capturing ? 'Stop test' : 'Start test'}
           </Button>
-          <span className="test-mode">
-            {capturing ? (
-              <>
-                <strong>Listening.</strong> Press <kbd className="keycap">Esc</kbd> twice to stop.
-              </>
-            ) : (
-              'Your keyboard is not being read.'
-            )}
-          </span>
+          <p className="test-mode">{status}</p>
           <label className="scenario">
-            <span>Scenario</span>
+            <span className="sr-only">Scenario</span>
             <select value={scenarioId} onChange={(e) => setScenarioId(e.target.value)}>
               {SCENARIOS.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -141,32 +139,14 @@ export function TestView() {
             </select>
           </label>
           {state.mode === 'playing' ? (
-            <Button icon={Square} onClick={session.stop}>
+            <Button className="btn play" icon={Square} onClick={session.stop}>
               Stop
             </Button>
           ) : (
-            <Button icon={Play} onClick={() => void session.play(scenarioId)}>
+            <Button className="btn play" icon={Play} onClick={() => void session.play(scenarioId)}>
               Play
             </Button>
           )}
-        </div>
-        <div className="test-foot">
-          <p className="hint">
-            {state.mode === 'playing'
-              ? `Playing: ${scenario?.description}${state.isSample ? ' Uses a sample setup, because this profile has no matching keys.' : ''}`
-              : 'Click a key to press it. Shift-click keeps it held.'}
-          </p>
-          <ul className="legend" aria-label="Key states">
-            <li>
-              <span className="key-sample" data-held /> Pressed
-            </li>
-            <li>
-              <span className="key-sample" data-output /> Output active
-            </li>
-            <li>
-              <span className="key-sample" data-suppressed /> Suppressed by its group
-            </li>
-          </ul>
         </div>
         {engineRunning && (
           <Notice
@@ -179,11 +159,7 @@ export function TestView() {
         )}
       </div>
       {state.error && <Notice tone="error">{state.error}</Notice>}
-
-      <div className="split">
-        <ResultPanel session={session} layout={layout} />
-        <HistoryPanel session={session} layout={layout} />
-      </div>
+      <SignalPanel session={session} layout={layout} />
     </div>
   );
 }
@@ -193,107 +169,100 @@ interface PanelProps {
   layout: BoardLayout;
 }
 
-function ResultPanel({ session, layout }: PanelProps) {
-  const { held, result, profile } = useStore(session.store);
-  return (
-    <section aria-labelledby="result-title">
-      <h2 id="result-title">Right now</h2>
-      <dl className="result card">
-        <KeyRow label="Pressed" keys={held} layout={layout} />
-        <KeyRow kind="output" label="Output" keys={result.logicalDown} layout={layout} />
-        <KeyRow kind="suppressed" label="Suppressed" keys={result.suppressed} layout={layout} />
-        <dt>Conflicts</dt>
-        <dd>
-          {result.conflicts.length === 0 && <span className="muted">None</span>}
-          {result.conflicts.map((c) => (
-            <Conflict key={c.groupId} conflict={c} profile={profile} layout={layout} />
-          ))}
-        </dd>
-      </dl>
-    </section>
-  );
-}
+type Mode = 'trace' | 'list';
 
-function Conflict(p: {
-  conflict: HistoryRow['conflicts'][number];
-  profile: Profile;
-  layout: BoardLayout;
-}) {
-  const i = p.profile.groups.findIndex((g) => g.id === p.conflict.groupId);
-  const group = p.profile.groups[i];
-  if (!group) return null;
-  const { winner } = p.conflict;
+function SignalPanel({ session, layout }: PanelProps) {
+  const { history, total, profile } = useStore(session.store);
+  const [mode, setMode] = useState<Mode>('trace');
   return (
-    <span className="conflict">
-      <span className="group-chip" data-color={group.color} aria-hidden>
-        {i + 1}
-      </span>
-      {group.name}: {winner ? `${keyName(winner, p.layout)} wins` : 'none active'} (
-      {RESOLUTIONS[group.resolution].label.toLowerCase()})
-    </span>
-  );
-}
-
-function KeyRow({
-  label,
-  kind,
-  keys,
-  layout,
-}: {
-  label: string;
-  kind?: string;
-  keys: KeyCode[];
-  layout: BoardLayout;
-}) {
-  return (
-    <>
-      <dt>{label}</dt>
-      <dd data-kind={kind}>
-        {keys.length === 0 && <span className="muted">None</span>}
-        {keys.map((k) => (
-          <kbd key={k} className="keycap">
-            {keyName(k, layout)}
-          </kbd>
-        ))}
-      </dd>
-    </>
-  );
-}
-
-function HistoryPanel({ session, layout }: PanelProps) {
-  const history = useStore(session.store, (s) => s.history);
-  const total = useStore(session.store, (s) => s.total);
-  return (
-    <section aria-labelledby="history-title">
-      <div className="section-head">
-        <h2 id="history-title">
-          Input history{' '}
+    <section className="signal-panel" aria-labelledby="signal-title">
+      <div className="signal-head">
+        <h2 id="signal-title">
+          Signal{' '}
           <span className="count" data-testid="history-count">
             {history.length}
           </span>
         </h2>
-        <Button variant="ghost" icon={Eraser} disabled={total === 0} onClick={session.clear}>
+        <Now session={session} layout={layout} />
+        <Segmented<Mode>
+          legend="Show the input history as"
+          value={mode}
+          options={[
+            { value: 'trace', label: 'Trace' },
+            { value: 'list', label: 'List' },
+          ]}
+          onChange={setMode}
+        />
+        <Button variant="ghost" disabled={total === 0} onClick={session.clear}>
           Clear
         </Button>
       </div>
-      {history.length === 0 ? (
-        <div className="card history-empty">
-          <p className="empty-title">Nothing recorded</p>
-          <p className="muted">
-            Start a test, click a key or play a scenario. Kept in memory only, up to{' '}
-            {INPUT_HISTORY_LIMIT} entries, and cleared when you leave this view.
+      {mode === 'trace' && <Signal history={history} profile={profile} layout={layout} />}
+      {/* In trace mode the list stays available to screen readers. */}
+      <div
+        className={mode === 'list' ? 'history' : 'sr-only'}
+        role="region"
+        aria-label="Input history"
+        tabIndex={mode === 'list' ? 0 : undefined}
+      >
+        {history.length === 0 ? (
+          <p className="history-empty">
+            Nothing recorded. Kept in memory only, up to {INPUT_HISTORY_LIMIT} entries, and cleared
+            when you leave this view.
           </p>
-        </div>
-      ) : (
-        <div className="history" role="region" aria-labelledby="history-title" tabIndex={0}>
+        ) : (
           <ol>
             {history.map((row, i) => (
               <HistoryItem key={row.n} row={row} previous={history[i + 1]} layout={layout} />
             ))}
           </ol>
-        </div>
+        )}
+      </div>
+      {mode === 'trace' && history.length === 0 && (
+        <p className="signal-empty" aria-hidden>
+          Press a key or play a scenario. Kept in memory only, cleared when you leave.
+        </p>
       )}
     </section>
+  );
+}
+
+/** What is going on right now. The marks are the same as on the board. */
+function Now({ session, layout }: PanelProps) {
+  const { held, result, profile } = useStore(session.store);
+  return (
+    <dl className="now">
+      <KeyRow kind="held" label="Pressed" keys={held} layout={layout} />
+      <KeyRow kind="output" label="Output" keys={result.logicalDown} layout={layout} />
+      <KeyRow kind="suppressed" label="Suppressed" keys={result.suppressed} layout={layout} />
+      {result.conflicts.map((c) => {
+        const group = profile.groups.find((g) => g.id === c.groupId);
+        return (
+          group && (
+            <div key={c.groupId}>
+              <dt className="sr-only">Conflict</dt>
+              <dd title={RESOLUTIONS[group.resolution].label}>
+                {group.name}: {c.winner ? `${keyName(c.winner, layout)} wins` : 'none active'}
+              </dd>
+            </div>
+          )
+        );
+      })}
+    </dl>
+  );
+}
+
+function KeyRow(p: { label: string; kind: string; keys: KeyCode[]; layout: BoardLayout }) {
+  return (
+    <div data-kind={p.kind} data-some={p.keys.length > 0 || undefined}>
+      <dt>
+        <span className="sample" aria-hidden />
+        {p.label}
+      </dt>
+      <dd>
+        {p.keys.map((k) => keyName(k, p.layout)).join(' ') || <span className="sr-only">None</span>}
+      </dd>
+    </div>
   );
 }
 
