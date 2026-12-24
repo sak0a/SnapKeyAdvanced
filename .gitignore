@@ -1,0 +1,10 @@
+node_modules/
+dist/
+target/
+src-tauri/gen/
+*.log
+.idea/
+.vscode/
+test-results/
+playwright-report/
+.env*
