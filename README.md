@@ -1,185 +1,122 @@
-# SnapKey Advanced v3.0.0
+<div align="center">
 
-<p align="center">
-  <img src="appicon.png" alt="SnapKey Advanced" width="128">
-</p>
+<img src="appicon.png" alt="SnapKey Advanced" width="112" height="112">
 
-SnapKey Advanced is a Windows application that provides intelligent key management for gaming and productivity. It features two distinct modes of operation: **Standard Mode** for advanced key simulation and **Keyboard Mode** for simple delay injection.
+# SnapKey Advanced
+
+**Remap keys, resolve opposing-key presses, and see exactly what your keyboard sends.**
+A Windows-first keyboard remapper and diagnostics bench — built on documented OS facilities, with nothing hidden.
+
+[![CI](https://github.com/sak0a/SnapKeyAdvanced/actions/workflows/ci.yml/badge.svg)](https://github.com/sak0a/SnapKeyAdvanced/actions/workflows/ci.yml)
+&nbsp;![Platform](https://img.shields.io/badge/platform-Windows-0a7bbb)
+&nbsp;![Version](https://img.shields.io/badge/version-4.0.0--alpha.1-f5b301)
+&nbsp;![Status](https://img.shields.io/badge/status-alpha-999)
+&nbsp;![License](https://img.shields.io/badge/license-none%20yet-999)
+
+</div>
+
+> **v4 is alpha and under review.** Expect bugs and changes. The previous v3 app is preserved,
+> unchanged, in [`legacy/`](legacy/README.md).
+
+SnapKey Advanced maps one key to another, decides which key wins when opposing keys are held
+(the "Snap Tap" / SOCD question), and shows the result on a live keyboard diagram and a test
+bench. It is for people who want precise, honest control over their own keyboard — and who want
+to understand, not guess, what their input does. Remapping is **off until you switch it on**, and
+everything stays on your computer.
+
+<div align="center">
+
+| Remap keys | Test bench | App rules |
+|:---:|:---:|:---:|
+| [<img src="docs/screenshots/bindings-dark.png" width="260">](docs/screenshots/bindings-dark.png) | [<img src="docs/screenshots/test-bench-active-dark.png" width="260">](docs/screenshots/test-bench-active-dark.png) | [<img src="docs/screenshots/app-rules-dark.png" width="260">](docs/screenshots/app-rules-dark.png) |
+
+</div>
 
 ## Features
 
-- **Dual Operation Modes**: Standard mode with key simulation or Keyboard mode with delay injection
-- **System Tray Integration**: Complete control via system tray with visual status indicators
-- **Configurable Key Groups**: Organize keys into logical groups for different movement combinations
-- **Nanosecond Precision Delays**: Highly precise timing control with randomization
-- **Real-time Configuration**: Toggle modes and settings without restarting
-- **Automatic Configuration Management**: Backup and restore functionality
-- **Multi-instance Protection**: Prevents multiple instances from running simultaneously
+- **Remap keys** — one key acts as another (A → B), each toggle-able on or off.
+- **Key groups** — opposing keys resolved as *last pressed*, *first pressed*, or *neither*. They
+  always run in the Test bench, and act on your real keyboard only in apps you allow.
+- **App rules** — per-application behaviour, matched by the foreground program's file name:
+  block SnapKey, or run a chosen profile, optionally with live key groups. Switches automatically
+  as you change apps.
+- **Test bench** — press keys and watch the inputs, outputs and conflicts as a trace or a list.
+- **Layout aware** — the active Windows layout is detected and its legends shown; QWERTY, QWERTZ
+  and AZERTY can also be chosen by hand.
+- **Profiles** — up to 32, with one active; import and export, including migration from v3.
+- **System tray**, single instance, light / dark / system themes, and a reduced-motion setting.
 
-## Operation Modes
+## Quick start
 
-### Standard Mode (Default)
-- Intercepts configured keys and provides intelligent key simulation
-- Prevents multiple keys in the same group from being active simultaneously
-- Adds randomized delays between key transitions
-- Ideal for applications requiring precise key control
+There is no published v4 release yet — build from source (CI also attaches an installer to its
+runs for testing).
 
-### Keyboard Mode
-- Allows normal key presses to reach applications
-- Adds configurable delays only when keys are pressed
-- Useful for applications that need direct keyboard input with timing control
-- Toggle via system tray menu or configuration file
-
-## System Tray Controls
-
-Right-click the system tray icon to access:
-- **Rebind Keys**: Opens configuration file for editing
-- **Disable SnapKey**: Temporarily disable all functionality (visual indicator changes)
-- **Use Keyboard Mode**: Toggle between Standard and Keyboard modes
-- **Restart SnapKey**: Restart the application
-- **Version Info**: Display current version
-- **Key Delay Info**: Show current delay settings
-- **Exit**: Close the application
-
-**Quick Toggle**: Double-click the tray icon to quickly enable/disable SnapKey
-
-## Key Codes Reference
-
-### Letter Keys
-- A: 65
-- B: 66
-- C: 67
-- D: 68
-- E: 69
-- F: 70
-- G: 71
-- H: 72
-- I: 73
-- J: 74
-- K: 75
-- L: 76
-- M: 77
-- N: 78
-- O: 79
-- P: 80
-- Q: 81
-- R: 82
-- S: 83
-- T: 84
-- U: 85
-- V: 86
-- W: 87
-- X: 88
-- Y: 89
-- Z: 90
-
-### Arrow Keys
-- Up: 38
-- Down: 40
-- Left: 37
-- Right: 39
-
-### Special Keys
-- BACKSPACE: 8
-- L SHIFT: 160
-- R SHIFT: 161
-- L CONTROL: 162
-- R CONTROL: 163
-- ALT: 164
-- ESC: 27
-- SPACE: 32
-- DEL: 46
-
-### Numpad Keys
-- NUM0: 96
-- NUM1: 97
-- NUM2: 98
-- NUM3: 99
-- NUM4: 100
-- NUM5: 101
-- NUM6: 102
-- NUM7: 103
-- NUM8: 104
-- NUM9: 105
-
-## Keyboard Layouts
-### QWERTY
-Default configuration: A/D + S/W (Keys: 65,68 / 83,87)
-
-### AZERTY
-Recommended configuration: Q/D + Z/S (Keys: 81,68 / 90,83)
-
-### QWERTZ
-Same as QWERTY: A/D + S/W (Keys: 65,68 / 83,87)
-
-## Configuration File Structure
-
-The `config.json` file contains three main sections:
-
-### Settings Section
-- **min_delay_ns**: Minimum delay in nanoseconds (Standard Mode)
-- **max_delay_ns**: Maximum delay in nanoseconds (Standard Mode)
-- **use_keyboard**: Boolean to enable Keyboard Mode
-- **version**: Application version
-
-### Groups Section
-- **id**: Unique identifier for the key group
-- **name**: Human-readable name for the group
-- **keys**: Array of key codes that belong to this group
-
-### Keymap Section
-- Maps key codes to human-readable names for reference
-
-**Note**: Most settings can be changed via the system tray menu without editing the configuration file directly. The application will automatically update the config file when settings are changed through the interface.
-
-## Example Configuration
-```json
-{
-  "groups": [
-    {
-      "id": 1,
-      "keys": [65, 68],
-      "name": "Movement Keys 1"
-    },
-    {
-      "id": 2,
-      "keys": [83, 87],
-      "name": "Movement Keys 2"
-    }
-  ],
-  "keymap": {
-    "65": "A",
-    "68": "D",
-    "83": "S",
-    "87": "W"
-  },
-  "settings": {
-    "min_delay_ns": 500000,
-    "max_delay_ns": 500000,
-    "use_keyboard": true,
-    "version": "3.0.0"
-  }
-}
+```sh
+pnpm install
+pnpm tauri dev      # run the app
+pnpm tauri build    # build the NSIS installer into target/release/bundle/nsis/
 ```
 
-## Installation and Usage
+On first run, a short guided tour explains remaps, key groups, app rules and privacy — you can
+skip it, and reopen it any time from **About** or the command palette (`Ctrl`+`K`). Nothing is
+live until you turn remapping on. See the **[User guide](docs/GUIDE.md)** to make your first remap.
 
-1. **Download**: Get the latest `SnapKeyAdvanced.exe` from the releases
-2. **Run**: Execute the application (it will create a default config.json if none exists)
-3. **Configure**: Right-click the system tray icon to access settings
-4. **Customize**: Edit key bindings by opening the configuration file via the tray menu
+## What it does and does not do
 
-## Delay Settings
+SnapKey uses only documented Windows facilities: a `WH_KEYBOARD_LL` hook with `SendInput` for the
+session engine, and the documented `Scancode Map` registry value for an optional, consent-gated,
+system-wide remap.
 
-SnapKey uses nanosecond precision for timing:
-- **Standard Values**: 500,000 ns (0.5 ms) for general use
-- **Range**: Can be set from 0 to several million nanoseconds
-- **Randomization**: When min and max differ, delays are randomized within the range
-- **Mode-Specific**: Different delay settings can be configured for each mode
+- Live input gets **one-to-one remapping only** by default. Key groups apply to live input **only**
+  in apps you allow with an App rule.
+- Resolution is immediate and deterministic: **no delays, timing changes, randomization or input
+  "humanization".**
+- **Nothing is concealed.** Injected events keep the OS `LLKHF_INJECTED` flag and the engine's
+  private marker; the app does not hide itself, install drivers, touch anti-cheat, automate play,
+  or start with Windows.
+- **No claims of game compatibility or ban safety.** Many games prohibit remapping or
+  input-assistance tools, and some publishers (for example Counter-Strike 2) say so explicitly —
+  check each game's rules before using this app with it.
+- **No telemetry and no network access.** Diagnostics are opt-in and kept in memory; typed text is
+  never stored or logged.
 
-## Troubleshooting
+## Documentation
 
-- **Multiple Instances**: SnapKey prevents multiple instances automatically
-- **Configuration Issues**: Delete config.json to restore defaults
-- **Tray Icon Missing**: Check Windows notification area settings
-- **Key Not Working**: Verify key codes in the configuration match your keyboard layout
+| Doc | What's in it |
+|---|---|
+| [docs/README.md](docs/README.md) | Overview and index of all docs |
+| [User guide](docs/GUIDE.md) | Remaps, key groups, app rules, profiles, privacy — for everyday use |
+| [Architecture & contract](docs/CONTRACT.md) | Product boundaries, config schema and IPC |
+| [Testing](docs/TESTING.md) | Test lanes and the manual Windows checklist |
+| [Privacy](docs/PRIVACY.md) | Exactly what is and isn't handled or stored |
+| [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) | How to help, and how to report issues |
+
+## Install and uninstall
+
+- **Install:** run the NSIS installer (`*-setup.exe`). Builds are unsigned unless a signing
+  certificate is configured, so Windows SmartScreen may warn you; for released builds, check the
+  file against `SHA256SUMS.txt`. The app needs the Microsoft WebView2 runtime, which the installer
+  can download if it is missing.
+- **Uninstall:** if you applied a system-wide remap, clear it in the app and restart Windows first.
+  Quit from the tray, then remove it in **Settings → Apps → Installed apps**. Use **Open config
+  folder** beforehand to find any configuration files and backups left behind.
+
+## Project layout
+
+```
+crates/snapkey-core/      key table, config v4, validation, v3 migration, simulator (no OS deps)
+crates/snapkey-platform/  remap engine: Windows implementation, "unsupported" stub elsewhere
+src-tauri/                Tauri 2 shell: commands, tray, single instance, installer config
+src/                      React + TypeScript + Vite interface
+schema/                   JSON Schema for config v4
+docs/                     guide, architecture/contract, testing, privacy, brand
+legacy/                   the v3 C++ app, preserved
+```
+
+Build prerequisites: Windows, Rust stable (MSVC), Node 22.12+ (the test tooling does not support
+Node 20), pnpm, and the WebView2 runtime. Architecture and boundaries are defined in
+[docs/CONTRACT.md](docs/CONTRACT.md).
+
+## License
+
+No license has been chosen for this repository yet.

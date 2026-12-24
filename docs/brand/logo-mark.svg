@@ -1,0 +1,6 @@
+<!-- SnapKey Advanced — primary mark, monochrome. Inherits colour from `currentColor`,
+     so it works on any background and in either theme. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="128" height="128" fill="none" stroke="currentColor" role="img" aria-label="SnapKey Advanced">
+  <rect x="2.5" y="2.5" width="27" height="27" rx="8" stroke-width="2.2"/>
+  <path d="M7 22H13V16H19V10H25" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

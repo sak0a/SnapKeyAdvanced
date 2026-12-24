@@ -1,0 +1,429 @@
+/*
+ * The keyboard as a diagram. A key is a square cell without gaps (the hit area, which never
+ * moves) with a disc or pill drawn in it. One key unit (--u) follows the container width.
+ */
+.board {
+  --u: min(100cqw / 22.5, 7.6vh);
+  position: relative;
+  width: calc(var(--u) * 22.5);
+  margin-inline: auto;
+}
+main {
+  container-type: inline-size;
+}
+/* Construction points at the corners of the cells. */
+.board::before {
+  content: '';
+  position: absolute;
+  inset: calc(var(--u) * -0.25) 0 calc(var(--u) * -0.5);
+  background: radial-gradient(circle, var(--line-strong) 0.6px, transparent 1px)
+    calc(var(--u) * 0.5) 0 / var(--u) var(--u);
+  opacity: 0.55;
+  pointer-events: none;
+}
+.board-keys {
+  position: relative;
+  height: calc(var(--u) * 6.25);
+  touch-action: none;
+}
+
+.key {
+  --fill: var(--cell);
+  --edge: transparent;
+  --ink: var(--text);
+  position: absolute;
+  z-index: 1;
+  left: calc(var(--u) * var(--x));
+  top: calc(var(--u) * var(--y));
+  width: calc(var(--u) * var(--w));
+  height: calc(var(--u) * var(--h));
+  padding: 0;
+  border: 0;
+  border-radius: calc(var(--u) / 2);
+  background: none;
+  color: var(--ink);
+  touch-action: none;
+}
+/* The hit area is the whole square, not its rounded outline. */
+.key::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.key[data-iso-enter],
+.key[data-iso-enter]::before {
+  pointer-events: none;
+}
+.key .hit {
+  fill: none;
+  pointer-events: all;
+}
+.cell,
+.ripple {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.fill {
+  fill: var(--fill);
+  transition: fill var(--fast) ease-out;
+}
+.edge {
+  fill: none;
+  stroke: var(--edge);
+  stroke-width: var(--edge-width, 1px);
+  vector-effect: non-scaling-stroke;
+}
+.key[data-tone='mod'] {
+  --fill: var(--bg);
+  --edge: light-dark(#a3a6ab, #4b4e56);
+  --ink: var(--muted);
+}
+.key:hover {
+  --fill: var(--hover);
+  --ink: var(--text);
+}
+.key:active {
+  --fill: light-dark(#c6c8c5, #3a3e46);
+}
+.key:focus-visible {
+  z-index: 4;
+  outline: 2px solid var(--focus);
+  outline-offset: 0;
+}
+.key[data-iso-enter]:focus-visible {
+  --edge: var(--focus);
+  --edge-width: 3px;
+  outline: none;
+}
+
+.print {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.key[data-iso-enter] .print {
+  padding-left: 16%;
+}
+.legend {
+  font-size: clamp(11px, var(--u) * 0.33, 24px);
+  font-weight: 500;
+}
+.key[data-tone='mod'] .legend {
+  font-size: clamp(10px, var(--u) * 0.255, 18px);
+  font-weight: 400;
+}
+.key .legend[data-long] {
+  font-size: clamp(8.5px, var(--u) * 0.215, 16px);
+}
+.badge {
+  font-family: var(--mono);
+  font-size: clamp(8.5px, var(--u) * 0.215, 16px);
+}
+.pin {
+  position: absolute;
+  top: calc(var(--u) * 0.12);
+  left: calc(50% - 2.5px);
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* --- groups: a ring with its own line pattern, and the number of the group */
+.ring {
+  fill: none;
+  stroke: var(--chip);
+  stroke-width: 0.045;
+}
+.ring[data-color='0'] {
+  stroke-width: 0.07;
+  stroke-linecap: round;
+  stroke-dasharray: 0 0.1288;
+}
+.ring[data-color='1'] {
+  stroke-dasharray: 0.1476 0.11;
+}
+.ring[data-color='2'] {
+  stroke-width: 0.03;
+}
+.ring[data-color='3'] {
+  stroke-dasharray: 0.424 0.22;
+  stroke-dashoffset: -0.11;
+}
+.ring[data-color='4'] {
+  stroke-linecap: round;
+  stroke-dasharray: 0.16 0.1 0 0.1;
+}
+.ring[data-color='5'] {
+  stroke-width: 0.06;
+  stroke-dasharray: 0.95 0.338;
+}
+.group-index {
+  position: absolute;
+  z-index: 2;
+  top: calc(var(--u) * -0.02);
+  right: calc(var(--u) * -0.02);
+  min-width: calc(var(--u) * 0.34);
+  height: calc(var(--u) * 0.34);
+  border-radius: calc(var(--u) * 0.17);
+  background: var(--bg);
+  color: var(--chip);
+  font-family: var(--mono);
+  font-size: clamp(9px, var(--u) * 0.24, 16px);
+  font-weight: 600;
+  line-height: calc(var(--u) * 0.34);
+}
+[data-color='0'] {
+  --chip: var(--g0);
+}
+[data-color='1'] {
+  --chip: var(--g1);
+}
+[data-color='2'] {
+  --chip: var(--g2);
+}
+[data-color='3'] {
+  --chip: var(--g3);
+}
+[data-color='4'] {
+  --chip: var(--g4);
+}
+[data-color='5'] {
+  --chip: var(--g5);
+}
+
+/* --- bindings: a bound key is filled, one that is turned off keeps the outline */
+.key[data-bound='on'] {
+  --fill: var(--ch1);
+  --edge: light-dark(var(--text), transparent);
+  --ink: var(--on-ch1);
+}
+.key[data-bound='off'] {
+  --edge: var(--ch1-line);
+  --ink: var(--text);
+}
+.key[data-bound='off'] .edge {
+  stroke-dasharray: 4 3;
+}
+.key[data-spot='to'],
+.key[data-mark='to'] {
+  --fill: var(--ch2);
+  --edge: transparent;
+  --ink: var(--on-ch2);
+}
+.key[data-mark='from'],
+.key[data-spot='from']:not([data-bound='off']) {
+  --fill: var(--ch1);
+  --edge: light-dark(var(--text), transparent);
+  --ink: var(--on-ch1);
+}
+.key[data-mark='from'] {
+  --edge: var(--text);
+  --edge-width: 2px;
+}
+.key[data-mark='member'] {
+  --fill: var(--text);
+  --edge: transparent;
+  --ink: var(--bg);
+}
+/* One outline at a time; the number still tells the group. */
+.key:is([data-mark], [data-spot], [data-held], [data-output], [data-suppressed]) .ring {
+  display: none;
+}
+.board[data-dragging] {
+  cursor: grabbing;
+}
+
+/* --- test bench: pressed inverts, output has the color of channel 2, suppressed is struck */
+.board[data-live] .key[data-bound='on'] {
+  --fill: var(--bg);
+  --edge: var(--ch1-line);
+  --ink: var(--text);
+}
+.board[data-live] .key[data-held] {
+  --fill: var(--text);
+  --edge: transparent;
+  --ink: var(--bg);
+}
+.board[data-live] .key[data-output] {
+  --fill: var(--ch2);
+  --edge: transparent;
+  --ink: var(--on-ch2);
+}
+/* Pressed and coming out as itself: both at once. */
+.board[data-live] .key[data-output][data-held] {
+  --edge: var(--text);
+  --edge-width: 2.5px;
+}
+.board[data-live] .key[data-suppressed] {
+  --fill: var(--bg);
+  --edge: var(--text);
+  --edge-width: 1.5px;
+  --ink: var(--text);
+}
+.key[data-suppressed] .edge {
+  stroke-dasharray: 5 3;
+}
+.strike {
+  stroke: var(--text);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+.key[data-suppressed] .print {
+  opacity: 0.85;
+}
+.ripple {
+  fill: none;
+  stroke: var(--text);
+  opacity: 0;
+  pointer-events: none;
+  animation: ripple 420ms var(--out);
+}
+.key[data-output] .ripple {
+  stroke: var(--ch2);
+}
+.ripple * {
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+@keyframes ripple {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.55);
+  }
+}
+.key:has(.ripple) {
+  z-index: 2;
+}
+
+/* --- wires */
+.traces {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.traces[data-layer='back'] path {
+  stroke: light-dark(#8d9097, #8a7420);
+  stroke-width: 1.25px;
+  vector-effect: non-scaling-stroke;
+}
+.traces[data-layer='front'] {
+  z-index: 5;
+}
+.trace-halo,
+.trace-line {
+  stroke-dasharray: 1;
+  animation: draw 220ms var(--out);
+}
+.trace-halo {
+  stroke: var(--bg);
+  stroke-width: 0.17;
+}
+.trace-line {
+  stroke: var(--ch1-line);
+  stroke-width: 0.055;
+}
+.trace-end {
+  fill: var(--ch2);
+  stroke: var(--bg);
+  stroke-width: 0.05;
+}
+.trace[data-off] .trace-line {
+  stroke-dasharray: 0.03 0.03;
+}
+.trace[data-drag] * {
+  animation: none;
+}
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* --- readout above the number pad */
+.readout {
+  position: absolute;
+  left: calc(var(--u) * 18.5);
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: calc(var(--u) * 4);
+  height: var(--u);
+  padding-left: calc(var(--u) * 0.12);
+  background: var(--bg);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.readout > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.readout-main {
+  font-family: var(--display);
+  font-size: clamp(12.5px, var(--u) * 0.35, 24px);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+}
+.readout-top {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: clamp(10px, var(--u) * 0.235, 16px);
+  line-height: 1.35;
+}
+
+/* --- first load: the board appears from left to right */
+:root[data-intro] .key .cell {
+  animation: fade 260ms calc(var(--x) * 12ms + var(--y) * 16ms) var(--out) backwards;
+}
+
+/* --- picture of a profile */
+.mini-board {
+  display: block;
+  width: 100%;
+  fill: light-dark(#cfd1ce, #2c2f35);
+}
+.mini-board [data-grouped] {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 0.12;
+}
+.mini-board [data-bound] {
+  fill: var(--ch1);
+  stroke: light-dark(var(--text), var(--ch1));
+  stroke-width: 0.1;
+}
+
+@media (forced-colors: active) {
+  .key {
+    --fill: Canvas;
+    --edge: ButtonText;
+    --ink: ButtonText;
+  }
+  .key:is([data-mark], [data-held], [data-output], [data-bound='on']) {
+    forced-color-adjust: none;
+    --fill: Highlight;
+    --ink: HighlightText;
+  }
+}

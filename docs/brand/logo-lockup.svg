@@ -1,0 +1,9 @@
+<!-- SnapKey Advanced — horizontal lockup: mark + wordmark in the system font stack.
+     Colours inherit from `currentColor`; the step uses the accent. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 268 56" width="268" height="56" fill="none" role="img" aria-label="SnapKey Advanced">
+  <g transform="translate(4 12)">
+    <rect x="1.65" y="1.65" width="28.7" height="28.7" rx="8.5" stroke="currentColor" stroke-width="2.3"/>
+    <path d="M7.4 23.3H13.75V16.95H20.1V10.6H26.45" transform="scale(1)" stroke="#15aee0" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="52" y="37" font-family="'Segoe UI Variable Display','Segoe UI',system-ui,-apple-system,sans-serif" font-size="27" font-weight="600" letter-spacing="-0.5" fill="currentColor">SnapKey <tspan fill="currentColor" opacity="0.5" font-weight="500">Advanced</tspan></text>
+</svg>

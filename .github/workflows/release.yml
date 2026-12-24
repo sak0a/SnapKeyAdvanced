@@ -1,0 +1,122 @@
+# Manual release: builds the installer and creates a DRAFT GitHub release.
+# It never publishes, and never edits or deletes existing releases or tags.
+# A person has to review the draft and publish it by hand (publishing creates the tag).
+#
+# NOTE: the binaries are UNSIGNED unless a code-signing certificate is configured
+# (Tauri `bundle.windows` signing settings plus the certificate secrets). Windows
+# SmartScreen will warn about unsigned installers.
+name: Release (draft)
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version tag to draft, e.g. v4.0.0-alpha.1 (must match the app version)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build installer
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Validate version tag
+        shell: bash
+        env:
+          VERSION_TAG: ${{ inputs.version }}
+        run: |
+          if [[ ! "$VERSION_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Version must look like v1.2.3 or v1.2.3-alpha.1"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Rust stable
+        run: rustup toolchain install stable --profile minimal --no-self-update
+
+      # No build caches here: release binaries are built from a clean state.
+      - uses: ./.github/actions/setup-web
+
+      - name: Build installer
+        run: pnpm tauri build
+
+      - name: Collect installer and checksums
+        shell: bash
+        env:
+          VERSION_TAG: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          version="${VERSION_TAG#v}"
+          shopt -s nullglob
+          installers=(target/release/bundle/nsis/*_"${version}"_*.exe)
+          if [ "${#installers[@]}" -eq 0 ]; then
+            echo "::error::No installer for version ${version}. Does the tag match the app version?"
+            ls target/release/bundle/nsis || true
+            exit 1
+          fi
+          mkdir release-assets
+          cp "${installers[@]}" release-assets/
+          cd release-assets
+          sha256sum -- *.exe > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-assets
+          path: release-assets/
+          if-no-files-found: error
+
+  draft:
+    name: Create draft release
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION_TAG: ${{ inputs.version }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-assets
+          path: release-assets
+
+      - name: Refuse to reuse an existing tag or release
+        run: |
+          set -euo pipefail
+          # Each lookup must succeed; an API error stops the job instead of passing.
+          tags="$(gh api --paginate "repos/$GH_REPO/git/matching-refs/tags/$VERSION_TAG" --jq '.[].ref')"
+          if grep -Fxq "refs/tags/$VERSION_TAG" <<< "$tags"; then
+            echo "::error::Tag $VERSION_TAG already exists."
+            exit 1
+          fi
+          # Listing with a write token includes drafts.
+          releases="$(gh api --paginate "repos/$GH_REPO/releases" --jq '.[].tag_name')"
+          if grep -Fxq "$VERSION_TAG" <<< "$releases"; then
+            echo "::error::A release for $VERSION_TAG already exists."
+            exit 1
+          fi
+
+      - name: Create draft release
+        run: |
+          set -euo pipefail
+          prerelease=()
+          if [[ "$VERSION_TAG" == *-* ]]; then prerelease=(--prerelease); fi
+          gh release create "$VERSION_TAG" release-assets/* \
+            --draft "${prerelease[@]}" \
+            --target "$GITHUB_SHA" \
+            --title "SnapKey Advanced $VERSION_TAG" \
+            --notes "Draft build from commit $GITHUB_SHA. The installer is unsigned unless signing was configured. Verify downloads against SHA256SUMS.txt."

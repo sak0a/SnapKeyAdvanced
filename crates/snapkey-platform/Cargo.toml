@@ -1,0 +1,38 @@
+[package]
+name = "snapkey-platform"
+description = "Platform layer for SnapKey Advanced: session key remapping and Scancode Map support"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[features]
+# Enables the native tests and the latency benchmark. It makes the engine treat events
+# injected with `SYNTHETIC_SOURCE_MARKER` as if they came from a keyboard, because tests
+# cannot press physical keys. Never enable it in a shipped build.
+native-tests = []
+
+[dependencies]
+snapkey-core = { path = "../snapkey-core" }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_Security",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Performance",
+    "Win32_System_Registry",
+    "Win32_System_Threading",
+    "Win32_UI_Accessibility",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[[test]]
+name = "native"
+required-features = ["native-tests"]
+
+[[example]]
+name = "latency_bench"
+required-features = ["native-tests"]

@@ -1,0 +1,16 @@
+[package]
+name = "snapkey-core"
+description = "Key table, configuration, legacy migration and offline simulator for SnapKey Advanced"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_path_to_error = "0.1"
+thiserror = "2"
+
+[dev-dependencies]
+jsonschema = { version = "0.30", default-features = false }

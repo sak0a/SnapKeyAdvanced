@@ -1,0 +1,246 @@
+/* light-dark() follows color-scheme, so the page is themed before any script runs. */
+:root {
+  color-scheme: light dark;
+
+  /* Ink on paper; only signals have color. */
+  --bg: light-dark(#f5f5f3, #0c0d0f);
+  --cell: light-dark(#e5e6e4, #1b1d21);
+  --hover: light-dark(#dadcd9, #2a2d33);
+  --float: light-dark(#ffffff, #17191d);
+  --line: light-dark(rgb(17 18 20 / 0.14), rgb(241 241 238 / 0.14));
+  --line-strong: light-dark(#7d8087, #6a6e77);
+  --text: light-dark(#111214, #f1f1ee);
+  --muted: light-dark(#585b62, #9b9ea6);
+
+  /* As on an oscilloscope: channel 1 is the key that is pressed, channel 2 what comes out. */
+  --ch1: light-dark(#ffc800, #ffd21f);
+  --on-ch1: #14120a;
+  --ch2: light-dark(#0070a8, #62d4ff);
+  --on-ch2: light-dark(#ffffff, #06151c);
+  /* Channel 1 as a line or text: yellow is invisible on paper, so it is ink there. */
+  --ch1-line: light-dark(#111214, #ffd21f);
+  --focus: light-dark(#0050d8, #ffffff);
+
+  --warn: light-dark(#8a4b00, #ffb454);
+  --danger: light-dark(#b3200f, #ff8d7d);
+
+  --g0: light-dark(#1c5fd0, #7fb0ff);
+  --g1: light-dark(#b04a00, #ff9d57);
+  --g2: light-dark(#7a3fd0, #bd9bff);
+  --g3: light-dark(#04777a, #4fd8cf);
+  --g4: light-dark(#bd2473, #ff86bd);
+  --g5: light-dark(#746000, #dfce5a);
+
+  --strip: 48px;
+  --page: 28px;
+  --fast: 120ms;
+  --mid: 200ms;
+  --out: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --display: 'Segoe UI Variable Display', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  --mono: 'Cascadia Mono', 'Cascadia Code', Consolas, ui-monospace, monospace;
+
+  font:
+    13px/20px 'Segoe UI Variable Text',
+    'Segoe UI Variable',
+    'Segoe UI',
+    system-ui,
+    sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+/* Also stops script-driven effects: motion.ts checks the same attribute. */
+:root[data-motion='reduced'] *,
+:root[data-motion='reduced'] *::before,
+:root[data-motion='reduced'] *::after,
+:root[data-motion='reduced'] *::backdrop,
+:root[data-motion='reduced'] *::picker(select) {
+  transition: none !important;
+  animation: none !important;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  margin: 0;
+  overflow: hidden;
+  user-select: none;
+}
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd,
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+ul,
+ol {
+  list-style: none;
+}
+h1,
+h2 {
+  font-family: var(--display);
+  font-weight: 600;
+}
+h1 {
+  font-size: 38px;
+  line-height: 44px;
+  letter-spacing: -0.035em;
+}
+h2 {
+  font-size: 15px;
+  letter-spacing: -0.01em;
+}
+h3 {
+  font-size: 13px;
+  font-weight: 600;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button {
+  touch-action: manipulation;
+}
+svg,
+img {
+  flex: none;
+  -webkit-user-drag: none;
+}
+/* What is drawn on a control never becomes a target of its own. */
+:is(button, label) :is(svg, span, kbd) {
+  pointer-events: none;
+}
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+[tabindex='-1']:focus-visible {
+  outline: none;
+}
+::selection {
+  background: var(--ch1);
+  color: var(--on-ch1);
+}
+
+/* --- utilities */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.skip-link {
+  position: fixed;
+  z-index: 10;
+  top: 8px;
+  left: 8px;
+  padding: 8px 14px;
+  border-radius: 18px;
+  background: var(--ch1);
+  color: var(--on-ch1);
+  font-weight: 600;
+  transform: translateY(-60px);
+}
+.skip-link:focus {
+  transform: none;
+}
+.muted {
+  color: var(--muted);
+}
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.num {
+  font-variant-numeric: tabular-nums;
+}
+.tag {
+  flex: none;
+  padding: 0 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 11px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 20px;
+  white-space: nowrap;
+}
+.eyebrow {
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.ghost {
+  position: fixed;
+  z-index: 20;
+  pointer-events: none;
+}
+.ghost > * {
+  position: static !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
+  animation: none !important;
+}
+
+.load-failed {
+  display: grid;
+  align-content: center;
+  gap: 16px;
+  height: 100%;
+  max-width: 620px;
+  margin: 0 auto;
+  padding: 24px;
+}
+.load-failed h1 {
+  font-size: 22px;
+  line-height: 28px;
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
