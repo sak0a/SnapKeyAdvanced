@@ -4,10 +4,11 @@ import { US_ENGLISH } from '../../src/backend/mock/layouts';
 import type { Config, DetectedLayout, MigrationReport } from '../../src/domain/types';
 
 export const VIEWS = [
-  'Bindings',
-  'Groups',
+  'Remap keys',
+  'Key groups',
   'Test bench',
   'Profiles',
+  'App rules',
   'Remapping',
   'Settings',
   'About',
@@ -40,24 +41,47 @@ export function sampleConfig(): Config {
       groups: [],
     },
   );
+  config.appRules = [
+    {
+      id: 'rule-game',
+      exe: 'game.exe',
+      action: 'profile',
+      profileId: 'left-hand',
+      applyGroups: true,
+      enabled: true,
+    },
+    {
+      id: 'rule-doc',
+      exe: 'notepad.exe',
+      action: 'profile',
+      profileId: 'writing',
+      applyGroups: false,
+      enabled: false,
+    },
+    { id: 'rule-cs2', exe: 'cs2.exe', action: 'block', applyGroups: false, enabled: true },
+  ];
   return config;
 }
 
 interface OpenOptions {
   detected?: DetectedLayout | null;
   migration?: MigrationReport;
+  /** `''` is the first window after the config was created. */
   hash?: string;
+  /** With our own window controls, as in the desktop app. */
+  frame?: boolean;
 }
 
 export async function open(page: Page, seed?: Config, options: OpenOptions = {}): Promise<void> {
-  const { detected = US_ENGLISH, migration, hash = '' } = options;
+  const { detected = US_ENGLISH, migration, hash = '#bindings', frame } = options;
   await page.addInitScript(
     (init) => {
       window.__snapkeySeed = init.seed;
       window.__snapkeyLayout = init.detected;
       window.__snapkeyMigration = init.migration;
+      window.__snapkeyFrame = init.frame;
     },
-    { seed, detected, migration },
+    { seed, detected, migration, frame },
   );
   await page.goto(`/${hash}`);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -69,6 +93,6 @@ export async function goTo(page: Page, view: (typeof VIEWS)[number]): Promise<vo
 }
 
 export const bindingRows = (page: Page): Locator =>
-  page.getByRole('list', { name: 'Bindings' }).getByRole('listitem');
+  page.getByRole('list', { name: 'Remaps' }).getByRole('listitem');
 
 export const key = (page: Page, code: string): Locator => page.locator(`[data-code="${code}"]`);

@@ -45,9 +45,11 @@ export function parseConfigText(text: string, layout: Layout): ImportResult {
     return fail('unrecognized_format', 'Not a SnapKey Advanced configuration');
   }
   const errors = validateConfig(value);
-  return errors.length > 0
-    ? { ok: false, errors }
-    : { ok: true, config: value as never, migration: null };
+  if (errors.length > 0) return { ok: false, errors };
+  // The Rust core always writes appRules; mirror that for a v4 file that predates them.
+  const config = { ...(doc as Record<string, unknown>) };
+  if (!Array.isArray(config.appRules)) config.appRules = [];
+  return { ok: true, config: config as never, migration: null };
 }
 
 function migrate(doc: Record<string, unknown>, layout: Layout): ImportResult {
@@ -91,7 +93,7 @@ function migrate(doc: Record<string, unknown>, layout: Layout): ImportResult {
   });
   notes.push(
     `Imported ${groups.length} key group(s) with last-input resolution, reading key codes as ${layout.toUpperCase()}`,
-    'Key groups now work only in the offline simulator and are never applied to live input',
+    'Key groups run in the Test bench, and on your real keyboard only in the apps you allow in App rules',
   );
   if ('keymap' in doc)
     dropped.push('keymap: key labels now come from the selected keyboard layout');

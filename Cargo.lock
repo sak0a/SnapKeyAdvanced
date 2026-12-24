@@ -3181,6 +3181,7 @@ dependencies = [
 name = "snapkey-platform"
 version = "4.0.0-alpha.1"
 dependencies = [
+ "snapkey-core",
  "windows-sys 0.61.2",
 ]
 

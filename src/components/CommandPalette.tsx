@@ -1,4 +1,5 @@
 import {
+  CircleQuestionMark,
   CornerDownLeft,
   Download,
   Layers,
@@ -54,9 +55,9 @@ function useCommands(): Command[] {
     {
       id: 'new-binding',
       section: 'Actions',
-      label: 'New binding',
+      label: 'New remap',
       icon: Plus,
-      words: 'add map key create',
+      words: 'add binding map key create',
       run: s.newBinding,
     },
     running
@@ -97,9 +98,9 @@ function useCommands(): Command[] {
       id: `view-${v.id}`,
       section: 'Go to',
       label: v.label,
-      note: v.subtitle,
+      note: v.purpose,
       icon: v.icon,
-      words: v.id,
+      words: `${v.id} ${v.words ?? ''}`,
       run: () => s.setView(v.id),
     })),
     ...config.profiles
@@ -134,6 +135,14 @@ function useCommands(): Command[] {
       icon: Download,
       words: 'save file backup json',
       run: () => void exportConfig(),
+    },
+    {
+      id: 'welcome',
+      section: 'Actions',
+      label: 'How SnapKey works',
+      icon: CircleQuestionMark,
+      words: 'help welcome introduction live simulation snap tap socd',
+      run: () => s.setWelcomeOpen(true),
     },
   ];
   return commands.filter((c) => c !== false && c !== undefined);

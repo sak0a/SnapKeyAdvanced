@@ -1,8 +1,10 @@
 //! The session engine as the app sees it: consent, IPC status and config changes.
 
+use std::sync::mpsc;
+
 use serde::Serialize;
-use snapkey_core::{effective_remaps, Config};
-use snapkey_platform::{EngineOptions, EngineSnapshot, RemapEngine};
+use snapkey_core::{AppliedPlan, Config, EnginePlan};
+use snapkey_platform::{EngineOptions, EngineSnapshot, ForegroundChange, RemapEngine};
 
 use crate::error::{AppError, Result};
 
@@ -20,6 +22,11 @@ pub struct EngineStatus {
     pub state: EngineState,
     pub active_bindings: usize,
     pub last_error: Option<String>,
+    /// Lowercase file name of the foreground application; `null` when stopped or unknown.
+    pub foreground_exe: Option<String>,
+    /// Which plan entry applies to the foreground application and why. The default entry
+    /// (`kind: "default"`, nulls, `groupsLive: false`) while stopped.
+    pub applied_rule: AppliedPlan,
     pub stats: EngineStats,
 }
 
@@ -35,8 +42,19 @@ pub struct EngineStats {
 impl EngineStatus {
     /// Whether anything but the counters differs.
     pub fn differs_from(&self, other: &Self) -> bool {
-        (self.state, self.active_bindings, &self.last_error)
-            != (other.state, other.active_bindings, &other.last_error)
+        (
+            self.state,
+            self.active_bindings,
+            &self.last_error,
+            &self.foreground_exe,
+            &self.applied_rule,
+        ) != (
+            other.state,
+            other.active_bindings,
+            &other.last_error,
+            &other.foreground_exe,
+            &other.applied_rule,
+        )
     }
 }
 
@@ -48,20 +66,18 @@ enum Phase {
     Failed,
 }
 
-/// What the engine was last given.
-#[derive(Debug, Clone, Default, PartialEq)]
+/// What the engine was last given. A plan compiled from the whole config, so app rules and
+/// live key groups follow the foreground application, plus the options fixed at start.
+#[derive(Debug, Clone, PartialEq)]
 struct Setup {
-    pairs: Vec<(u16, u16)>,
+    plan: EnginePlan,
     options: EngineOptions,
 }
 
 impl Setup {
     fn of(config: &Config) -> Self {
         Self {
-            pairs: config
-                .active_profile()
-                .map(effective_remaps)
-                .unwrap_or_default(),
+            plan: EnginePlan::from_config(config),
             options: EngineOptions {
                 diagnostics: config.settings.diagnostics_enabled,
             },
@@ -82,9 +98,15 @@ impl Engine {
         Self {
             inner: RemapEngine::new(),
             phase: Phase::Stopped,
-            applied: Setup::default(),
+            applied: Setup::of(&Config::default()),
             consent: false,
         }
+    }
+
+    /// Where the shell listens for foreground-application changes while the engine runs. Subscribe
+    /// once at startup and receive on a dedicated thread; the subscription survives restarts.
+    pub fn foreground_changes(&self) -> mpsc::Receiver<ForegroundChange> {
+        self.inner.foreground_changes()
     }
 
     pub fn has_consent(&self) -> bool {
@@ -124,7 +146,7 @@ impl Engine {
             return;
         }
         if setup.options == self.applied.options {
-            if self.inner.update(&setup.pairs).is_ok() {
+            if self.inner.update_plan(&setup.plan).is_ok() {
                 self.applied = setup;
             }
         } else {
@@ -134,7 +156,7 @@ impl Engine {
     }
 
     fn run(&mut self, setup: Setup) -> Result<()> {
-        let result = self.inner.start(&setup.pairs, setup.options);
+        let result = self.inner.start_plan(&setup.plan, setup.options);
         self.phase = match result {
             Ok(()) => Phase::Started,
             Err(_) => Phase::Failed,
@@ -158,6 +180,13 @@ fn to_status(phase: Phase, s: EngineSnapshot) -> EngineStatus {
         },
         active_bindings: if s.running { s.active_bindings } else { 0 },
         last_error: s.last_error,
+        // The foreground application and applied rule are only meaningful while running.
+        foreground_exe: if s.running { s.foreground_exe } else { None },
+        applied_rule: if s.running {
+            s.applied.unwrap_or_default()
+        } else {
+            AppliedPlan::default()
+        },
         stats: EngineStats {
             events_seen: s.events_seen,
             events_remapped: s.events_remapped,
@@ -212,6 +241,13 @@ mod tests {
                 "state": "stopped",
                 "activeBindings": 0,
                 "lastError": null,
+                "foregroundExe": null,
+                "appliedRule": {
+                    "kind": "default",
+                    "ruleId": null,
+                    "profileId": null,
+                    "groupsLive": false
+                },
                 "stats": {
                     "eventsSeen": 0,
                     "eventsRemapped": 0,
@@ -220,5 +256,39 @@ mod tests {
                 }
             })
         );
+    }
+
+    #[test]
+    fn plan_follows_app_rules() {
+        use serde_json::json;
+        use snapkey_core::{parse_config_text, ImportResult, Layout};
+
+        // A config with a block rule compiles to a plan with an entry for that exe.
+        let mut value = serde_json::to_value(Config::default()).unwrap();
+        value["appRules"] = json!([{
+            "id": "r1",
+            "exe": "game.exe",
+            "action": "profile",
+            "profileId": "default",
+            "applyGroups": true,
+            "enabled": true,
+        }]);
+        let config = match parse_config_text(&value.to_string(), Layout::default()) {
+            ImportResult::Success { config, .. } => config,
+            ImportResult::Failure { errors } => panic!("{errors:?}"),
+        };
+        let plan = EnginePlan::from_config(&config);
+        let entry = plan.entry(Some("game.exe"));
+        assert_eq!(entry.applied.kind, snapkey_core::AppliedKind::Profile);
+        assert!(entry.applied.groups_live);
+        // Unknown applications fall back to the default entry.
+        assert_eq!(plan.entry(Some("other.exe")), &plan.default);
+    }
+
+    #[test]
+    fn stopped_status_has_the_default_applied_rule() {
+        let status = to_status(Phase::Stopped, EngineSnapshot::default());
+        assert_eq!(status.foreground_exe, None);
+        assert_eq!(status.applied_rule, AppliedPlan::default());
     }
 }

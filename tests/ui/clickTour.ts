@@ -27,7 +27,7 @@ export async function clickTour(human: Human, rounds: number): Promise<void> {
     // Carry on after a miss.
     if (!(await there())) await entry.click();
   };
-  const rows = page.getByRole('list', { name: 'Bindings' }).getByRole('listitem');
+  const rows = page.getByRole('list', { name: 'Remaps' }).getByRole('listitem');
   const more = async (l: Locator, by: number) => {
     const before = await l.count();
     return async () => (await l.count()) === before + by;
@@ -46,7 +46,7 @@ export async function clickTour(human: Human, rounds: number): Promise<void> {
 
   for (let round = 0; round < rounds; round++) {
     /* Bindings: pick, add, edit, switch, delete, undo */
-    await goTo('Bindings');
+    await goTo('Remap keys');
     const free: string[] = [];
     for (const code of LETTERS)
       if (!/mapped/.test((await key(code).textContent()) ?? '')) free.push(code);
@@ -59,7 +59,7 @@ export async function clickTour(human: Human, rounds: number): Promise<void> {
       const target = pick(LETTERS.filter((c) => c !== from && c !== to));
       await human.click(`key ${target}`, key(target), has(target, 'data-mark', 'to'));
       if (await has(target, 'data-mark', 'to')())
-        await human.click('Add binding', button('Add binding'), await more(rows, 1));
+        await human.click('Add remap', button('Add remap'), await more(rows, 1));
       await reset();
     }
     await human.click('Press a key', button('Press a key'), shown(button(/^Cancel \(Esc\)/)));
@@ -92,7 +92,7 @@ export async function clickTour(human: Human, rounds: number): Promise<void> {
     }
 
     /* Groups */
-    await goTo('Groups');
+    await goTo('Key groups');
     await human.click('New group', button('New group'), shown(button('Create group')));
     if (await button('Create group').isVisible()) {
       for (const code of [pick(LETTERS.slice(0, 9)), pick(LETTERS.slice(9))]) {
@@ -109,7 +109,7 @@ export async function clickTour(human: Human, rounds: number): Promise<void> {
       await human.click('cancel group', button('Cancel'), hidden(button('Create group')));
       if (await button('Create group').isVisible()) await button('Cancel').click();
     }
-    const groups = page.getByRole('list', { name: 'Groups' }).getByRole('button');
+    const groups = page.getByRole('list', { name: 'Key groups' }).getByRole('button');
     // Leaving a name field saves it, which must not cost the click that left it.
     const field = page.getByLabel('Name');
     await field.fill(`Group ${round}`);
@@ -121,7 +121,11 @@ export async function clickTour(human: Human, rounds: number): Promise<void> {
         async () => (await group.getAttribute('aria-pressed')) === 'true',
       );
     }
-    for (const name of [pick(['Neutral', 'First input']), 'Last input', pick([/Teal/, /Pink/])]) {
+    for (const name of [
+      pick(['Neither', 'First pressed']),
+      'Last pressed',
+      pick([/Teal/, /Pink/]),
+    ]) {
       const radio = page.getByRole('radio', { name });
       await human.click(`radio ${String(name)}`, radio, checked(radio));
     }
@@ -145,6 +149,16 @@ export async function clickTour(human: Human, rounds: number): Promise<void> {
       await human.click('Stop', button('Stop'), shown(button('Play')));
     await human.click('Clear', button('Clear'), async () => (await count(history)) === 0);
 
+    /* Help and window controls that do not end the tour */
+    const steps = page.getByRole('list', { name: 'How to use this view' });
+    await human.click('hide steps', button('Help'), hidden(steps));
+    await human.click('show steps', button('Help'), shown(steps));
+    // The real window is resized here, so it is put back right after.
+    if (await button('Maximize window').isVisible()) {
+      await human.click('maximize', button('Maximize window'), shown(button('Restore window')));
+      await human.click('restore', button('Restore window'), shown(button('Maximize window')));
+    }
+
     /* Profiles */
     await goTo('Profiles');
     await human.click('New profile', button('New profile'), shown(page.getByLabel('Profile name')));
@@ -160,6 +174,29 @@ export async function clickTour(human: Human, rounds: number): Promise<void> {
     }
     await human.click('Paste JSON', button('Paste JSON'), shown(page.getByRole('dialog')));
     if (await page.getByRole('dialog').isVisible()) await cancelDialog('paste');
+
+    /* App rules: add, toggle live groups, switch action, delete */
+    await goTo('App rules');
+    const appRules = page.getByRole('list', { name: 'App rules' }).getByRole('listitem');
+    const exe = `tour${round}.exe`;
+    await page.getByLabel('Program file name').fill(exe);
+    await human.click('Add rule', button('Add rule'), await more(appRules, 1));
+    const ruleRow = appRules.filter({ hasText: exe }).first();
+    if ((await ruleRow.count()) > 0) {
+      const live = ruleRow.getByRole('switch', { name: 'Apply key groups live' });
+      if (await live.isVisible()) {
+        const was = await live.getAttribute('aria-checked');
+        await human.click(
+          'apply groups live',
+          live,
+          async () => (await live.getAttribute('aria-checked')) !== was,
+        );
+      }
+      const block = ruleRow.getByRole('radio', { name: 'Block' });
+      await human.click('rule to block', block, checked(block));
+      const del = ruleRow.getByRole('button', { name: /^Delete the rule/ });
+      await human.click('delete rule', del, await more(appRules, -1));
+    }
 
     /* Remapping: only up to the consent dialogs */
     await goTo('Remapping');
@@ -199,6 +236,6 @@ export async function clickTour(human: Human, rounds: number): Promise<void> {
         page.getByRole('option', { name: /^About/ }),
         async () => (await page.getByRole('heading', { level: 1 }).textContent()) === 'About',
       );
-    for (const name of ['Groups', 'Settings', 'Profiles']) await goTo(name);
+    for (const name of ['Key groups', 'Settings', 'Profiles']) await goTo(name);
   }
 }

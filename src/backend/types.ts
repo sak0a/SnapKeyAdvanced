@@ -7,6 +7,7 @@ import type {
   Layout,
   LoadResult,
   Profile,
+  ProhibitionAdvisory,
   RemapPair,
   SaveResult,
   SimulationResult,
@@ -14,9 +15,23 @@ import type {
   SystemRemapStatus,
 } from '../domain/types';
 
+/** What the title bar can do with the native window. */
+export interface WindowControls {
+  minimize(): Promise<void>;
+  toggleMaximize(): Promise<void>;
+  /** As with any window: the shell decides whether it goes to the tray or quits. */
+  close(): Promise<void>;
+  /** Hands a pressed mouse button over to Windows, which moves the window. */
+  startDragging(): Promise<void>;
+  /** Reports now and after every change. Returns an unsubscribe function. */
+  watchMaximized(listener: (maximized: boolean) => void): Promise<() => void>;
+}
+
 /** Everything the UI needs from the shell. One method per IPC command in docs/CONTRACT.md. */
 export interface Backend {
   readonly kind: 'tauri' | 'mock';
+  /** Null in a plain browser, which has its own frame. */
+  readonly window: WindowControls | null;
   getAppInfo(): Promise<AppInfo>;
   loadConfig(): Promise<LoadResult>;
   saveConfig(config: Config): Promise<SaveResult>;
@@ -28,6 +43,8 @@ export interface Backend {
   engineStatus(): Promise<EngineStatus>;
   engineStart(): Promise<EngineStatus>;
   engineStop(): Promise<EngineStatus>;
+  /** Display-only publisher notes about input-assistance tools. Blocks nothing. */
+  listProhibitionAdvisories(): Promise<ProhibitionAdvisory[]>;
   systemRemapStatus(): Promise<SystemRemapStatus>;
   systemRemapApply(bindings: RemapPair[]): Promise<SystemRemapStatus>;
   systemRemapClear(): Promise<SystemRemapStatus>;

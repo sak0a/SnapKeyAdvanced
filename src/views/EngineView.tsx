@@ -2,8 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { errorMessage } from '../backend/types';
 import { Breaker } from '../components/Breaker';
 import { ConfirmDialog } from '../components/Dialog';
+import { ForegroundNotice } from '../components/ForegroundNotice';
 import { KeyPair } from '../components/KeyCap';
-import { Button, Empty, Notice } from '../components/ui';
+import { Button, Empty, Notice, Tag } from '../components/ui';
+import { GROUPS_COPY } from '../copy';
 import { activeProfile } from '../domain/config';
 import type { BoardLayout } from '../domain/keyboard';
 import type { EngineStatus, RemapPair, SystemRemapStatus } from '../domain/types';
@@ -18,10 +20,16 @@ export function EngineView() {
   const layout = useLayout();
   const profile = useApp((s) => activeProfile(s.config));
   const bindings = profile.bindings.filter((b) => b.enabled);
+  const skipped = profile.bindings.length - bindings.length;
   return (
     <div className="view">
       {capabilities?.sessionRemap ? (
-        <SessionCard bindings={bindings} layout={layout} profileName={profile.name} />
+        <SessionCard
+          bindings={bindings}
+          skipped={skipped}
+          layout={layout}
+          profileName={profile.name}
+        />
       ) : (
         <Notice tone="warning">
           Live remapping is not supported on this system. You can still edit profiles and use the
@@ -54,7 +62,13 @@ function PairList({ bindings, layout }: CardProps) {
   );
 }
 
-function SessionCard({ bindings, layout, profileName }: CardProps & { profileName: string }) {
+interface SessionProps extends CardProps {
+  profileName: string;
+  /** Remaps that are switched off. */
+  skipped: number;
+}
+
+function SessionCard({ bindings, skipped, layout, profileName }: SessionProps) {
   const engine = useApp((s) => s.engine);
   const busy = useApp((s) => s.engineBusy);
   const start = useApp((s) => s.requestStart);
@@ -104,26 +118,55 @@ function SessionCard({ bindings, layout, profileName }: CardProps & { profileNam
           </h2>
           <p className="muted">
             {running
-              ? `Bindings of ${profileName} apply in all apps until you turn this off or quit.`
+              ? `The remaps of ${profileName} work in your other apps until you turn this off or quit.`
               : 'Your keyboard works as usual. Nothing is intercepted.'}
           </p>
           {engine?.lastError && <Notice tone="error">{engine.lastError}</Notice>}
+          <ForegroundNotice />
+          {running && engine ? (
+            <Stats engine={engine} />
+          ) : (
+            <p className="muted consent-note">
+              Each time you open SnapKey, it asks for your permission first. You then allow it to
+              look at every key press through a standard Windows function, only to exchange the keys
+              listed here. What you type is never recorded.
+            </p>
+          )}
         </div>
-        {running && engine ? (
-          <Stats engine={engine} />
-        ) : bindings.length > 0 ? (
-          <div>
-            <h3 className="eyebrow">Enabled bindings in {profileName}</h3>
+        <div className="applied">
+          <h3 className="eyebrow">
+            {running ? 'Applied to your keyboard' : 'What will be applied'}, from profile{' '}
+            {profileName}
+          </h3>
+          {bindings.length > 0 ? (
             <PairList bindings={bindings} layout={layout} />
-          </div>
-        ) : (
-          <Empty
-            title="Nothing to turn on yet"
-            action={<Button onClick={() => setView('bindings')}>Add a binding</Button>}
-          >
-            {profileName} has no enabled bindings.
-          </Empty>
-        )}
+          ) : (
+            <Empty
+              title="Nothing to turn on yet"
+              action={<Button onClick={() => setView('bindings')}>Remap a key</Button>}
+            >
+              {skipped > 0
+                ? 'All remaps of this profile are switched off. Switch one on first.'
+                : 'This profile has no remaps. Add one first.'}
+            </Empty>
+          )}
+          <ul className="not-applied">
+            {bindings.length > 0 && skipped > 0 && (
+              <li>{skipped === 1 ? '1 remap is' : `${skipped} remaps are`} switched off</li>
+            )}
+            <li>
+              {running && engine?.appliedRule.groupsLive && engine.foregroundExe ? (
+                <>
+                  Key groups: live now in <code>{engine.foregroundExe}</code>
+                </>
+              ) : (
+                <>
+                  {GROUPS_COPY.remapping} <Tag>{GROUPS_COPY.tag}</Tag>
+                </>
+              )}
+            </li>
+          </ul>
+        </div>
       </div>
     </section>
   );
@@ -138,7 +181,7 @@ function Stats({ engine }: { engine: EngineStatus }) {
   return (
     <dl className="stats">
       <div>
-        <dt>Active bindings</dt>
+        <dt>Active remaps</dt>
         <dd>{engine.activeBindings}</dd>
       </div>
       <div>
@@ -210,8 +253,9 @@ function SystemCard({ bindings, layout }: CardProps) {
       <h2 id="system-title">System-wide remap</h2>
       <div className="block-body">
         <p>
-          Writes your bindings to the Windows Scancode Map, so they work for every user and before
-          sign-in, even when SnapKey is closed. Needs administrator approval and a restart.
+          Optional. Stores your remaps in Windows itself (the “Scancode Map”), so they work for
+          every user and before sign-in, even when SnapKey is closed. Needs administrator approval
+          and a restart, and stays until you remove it here.
         </p>
         {status?.pendingRestart && (
           <Notice tone="warning">Restart Windows for the latest change to take effect.</Notice>
@@ -234,7 +278,7 @@ function SystemCard({ bindings, layout }: CardProps) {
             disabled={busy || !status || bindings.length === 0}
             onClick={() => setAsking('apply')}
           >
-            Apply {bindings.length} {bindings.length === 1 ? 'binding' : 'bindings'}
+            Apply {bindings.length} {bindings.length === 1 ? 'remap' : 'remaps'}
           </Button>
           <Button
             variant="danger"

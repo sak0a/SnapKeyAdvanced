@@ -3,7 +3,7 @@
 use crate::keys::key_by_code;
 use crate::migrate::{migrate_legacy, MigrationReport};
 use serde::ser::SerializeStruct;
-use serde::{Deserialize, Serialize, Serializer};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 use std::collections::HashSet;
 use std::fmt;
@@ -28,6 +28,10 @@ pub const MAX_NAME_CHARS: usize = 40;
 pub const MAX_PROFILE_ID_CHARS: usize = 40;
 /// Maximum length of binding and group ids, in Unicode code points.
 pub const MAX_ID_CHARS: usize = 64;
+/// Maximum number of app rules.
+pub const MAX_APP_RULES: usize = 64;
+/// Maximum length of an executable name in an app rule, in Unicode code points.
+pub const MAX_EXE_CHARS: usize = 64;
 /// Highest palette index a group may use.
 pub const MAX_COLOR: u8 = 5;
 
@@ -118,7 +122,7 @@ pub enum ReducedMotion {
     Off,
 }
 
-/// How a key group resolves several held members. Used by the simulator only.
+/// How a key group resolves several held members.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Resolution {
@@ -143,14 +147,20 @@ pub struct Config {
     pub settings: Settings,
     /// All profiles.
     pub profiles: Vec<Profile>,
+    /// Per-application rules. Absent in files written before they existed.
+    #[serde(default)]
+    pub app_rules: Vec<AppRule>,
 }
 
 impl Config {
     /// The profile named by `active_profile_id`; always `Some` for a valid config.
     pub fn active_profile(&self) -> Option<&Profile> {
-        self.profiles
-            .iter()
-            .find(|p| p.id == self.active_profile_id)
+        self.profile(&self.active_profile_id)
+    }
+
+    /// The profile with this id.
+    pub fn profile(&self, id: &str) -> Option<&Profile> {
+        self.profiles.iter().find(|p| p.id == id)
     }
 }
 
@@ -182,7 +192,7 @@ pub struct Profile {
     pub name: String,
     /// One-to-one key bindings.
     pub bindings: Vec<Binding>,
-    /// Key groups (simulator only).
+    /// Key groups. Live only in applications whose [`AppRule`] applies them.
     pub groups: Vec<KeyGroup>,
 }
 
@@ -200,7 +210,44 @@ pub struct Binding {
     pub enabled: bool,
 }
 
-/// A set of opposing keys, evaluated by the simulator only.
+/// What the engine does while the application of an [`AppRule`] is in the foreground.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AppAction {
+    /// Pass every key through untouched.
+    Block,
+    /// Apply the profile named by [`AppRule::profile_id`].
+    Profile,
+}
+
+/// A rule for one application, identified by the file name of its executable.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AppRule {
+    /// Id, unique among the rules.
+    pub id: String,
+    /// Lowercase executable file name without a path, e.g. `game.exe`.
+    pub exe: String,
+    /// What to do.
+    pub action: AppAction,
+    /// Present exactly for [`AppAction::Profile`]. The key is omitted otherwise, not `null`.
+    #[serde(
+        default,
+        deserialize_with = "not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub profile_id: Option<String>,
+    /// Apply the key groups of the profile to live input. No effect for [`AppAction::Block`].
+    pub apply_groups: bool,
+    /// Disabled rules are kept but have no effect.
+    pub enabled: bool,
+}
+
+fn not_null<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<String>, D::Error> {
+    String::deserialize(deserializer).map(Some)
+}
+
+/// A set of opposing keys of which at most one is down at a time.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct KeyGroup {
@@ -251,6 +298,7 @@ impl Default for Config {
                     group("vertical", "Vertical", ["KeyW", "KeyS"], 1),
                 ],
             }],
+            app_rules: Vec::new(),
         }
     }
 }
@@ -305,6 +353,18 @@ pub enum ErrorCode {
     KeyInMultipleGroups,
     /// The palette index is above [`MAX_COLOR`].
     InvalidColor,
+    /// More than [`MAX_APP_RULES`] app rules.
+    TooManyAppRules,
+    /// Not a lowercase `.exe` file name of at most [`MAX_EXE_CHARS`] characters.
+    InvalidExe,
+    /// Another enabled app rule already names the same executable.
+    DuplicateExe,
+    /// An app rule with action `profile` has no `profileId`.
+    ProfileRequired,
+    /// An app rule with action `block` has a `profileId`.
+    ProfileNotAllowed,
+    /// The `profileId` of an app rule names no profile.
+    ProfileNotFound,
 }
 
 /// One problem found in a config.
@@ -505,6 +565,73 @@ impl Checker {
     }
 }
 
+impl Checker {
+    fn app_rules(&mut self, config: &Config) {
+        let rules = &config.app_rules;
+        if rules.len() > MAX_APP_RULES {
+            self.push(
+                "/appRules",
+                ErrorCode::TooManyAppRules,
+                format!("At most {MAX_APP_RULES} app rules are supported"),
+            );
+        }
+        let mut ids = HashSet::new();
+        let mut apps = HashSet::new();
+        for (i, rule) in rules.iter().take(MAX_APP_RULES).enumerate() {
+            let at = format!("/appRules/{i}");
+            self.item_id(format_args!("{at}/id"), &rule.id, &mut ids);
+            if !is_exe_name(&rule.exe) {
+                self.push(
+                    format_args!("{at}/exe"),
+                    ErrorCode::InvalidExe,
+                    format!(
+                        "Must be a lowercase file name such as \"game.exe\", without a path and with at most {MAX_EXE_CHARS} characters"
+                    ),
+                );
+            } else if rule.enabled && !apps.insert(rule.exe.as_str()) {
+                self.push(
+                    format_args!("{at}/exe"),
+                    ErrorCode::DuplicateExe,
+                    format!("{} already has an enabled rule", quote(&rule.exe)),
+                );
+            }
+            match (rule.action, &rule.profile_id) {
+                (AppAction::Block, None) => {}
+                (AppAction::Block, Some(_)) => self.push(
+                    format_args!("{at}/profileId"),
+                    ErrorCode::ProfileNotAllowed,
+                    "A blocking rule cannot name a profile",
+                ),
+                (AppAction::Profile, None) => self.push(
+                    format_args!("{at}/profileId"),
+                    ErrorCode::ProfileRequired,
+                    "The rule needs a profile",
+                ),
+                (AppAction::Profile, Some(id)) => {
+                    if config.profile(id).is_none() {
+                        self.push(
+                            format_args!("{at}/profileId"),
+                            ErrorCode::ProfileNotFound,
+                            format!("No profile has the id {}", quote(id)),
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// A bare, lowercase `.exe` file name that Windows allows.
+fn is_exe_name(exe: &str) -> bool {
+    exe.chars().count() <= MAX_EXE_CHARS
+        && exe
+            .strip_suffix(".exe")
+            .is_some_and(|stem| !stem.is_empty())
+        && !exe.starts_with(char::is_whitespace)
+        && !exe.contains(|c: char| c < ' ' || "\\/:*?\"<>|".contains(c))
+        && exe.to_lowercase() == exe
+}
+
 fn is_profile_id(id: &str) -> bool {
     (1..=MAX_PROFILE_ID_CHARS).contains(&id.len())
         && id
@@ -552,6 +679,8 @@ pub fn validate(config: &Config) -> Result<(), Vec<ValidationError>> {
         }
         c.profile(profile);
     }
+    c.prefix.clear();
+    c.app_rules(config);
     c.finish()
 }
 

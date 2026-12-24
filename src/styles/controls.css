@@ -430,10 +430,16 @@ kbd {
   gap: 6px 36px;
 }
 
+/* The window controls exist only in the desktop window. */
+:root:has(.window-controls) {
+  --controls: 132px;
+}
+
 /* --- dialogs only fade, so their buttons are in place from the first frame */
 .dialog,
 .palette {
-  max-height: calc(100vh - 48px);
+  top: var(--strip);
+  max-height: calc(100vh - var(--strip) - 24px);
   padding: 0;
   border: 1px solid var(--line-strong);
   border-radius: 24px;
@@ -452,7 +458,11 @@ kbd {
   animation: fade var(--fast) ease-out;
 }
 :is(.dialog, .palette)::backdrop {
-  background: light-dark(rgb(245 245 243 / 0.8), rgb(6 7 8 / 0.78));
+  --dim: light-dark(rgb(245 245 243 / 0.8), rgb(6 7 8 / 0.78));
+  /* Everything but the window controls, which still work. */
+  background:
+    linear-gradient(var(--dim) 0 0) 0 0 / calc(100% - var(--controls, 0px)) var(--strip) no-repeat,
+    linear-gradient(var(--dim) 0 0) 0 var(--strip) / 100% 100% no-repeat;
   animation: fade var(--fast) ease-out;
 }
 .dialog header {
@@ -511,10 +521,161 @@ kbd {
   overflow-wrap: anywhere;
 }
 
+/* --- how SnapKey works */
+.dialog.welcome {
+  width: min(860px, calc(100vw - 40px));
+}
+.panels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px;
+}
+.panels section {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 6px;
+}
+.panels h3 {
+  font-family: var(--display);
+  font-size: 17px;
+  letter-spacing: -0.015em;
+  line-height: 24px;
+}
+.panels p {
+  padding-top: 2px;
+  color: var(--muted);
+}
+.panel-art {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 78px;
+  padding-bottom: 26px;
+}
+.disc {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 50%;
+  font-family: var(--display);
+  font-size: 20px;
+  font-weight: 600;
+}
+.disc[data-kind='from'] {
+  border-color: light-dark(var(--text), transparent);
+  background: var(--ch1);
+  color: var(--on-ch1);
+}
+.disc[data-kind='to'] {
+  border-color: transparent;
+  background: var(--ch2);
+  color: var(--on-ch2);
+}
+.disc svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+}
+/* A is held, D joins and wins, D is let go. At rest it shows the moment that matters. */
+.duel [data-key='a'] {
+  border: 1.5px dashed var(--text);
+  background: linear-gradient(
+    -45deg,
+    transparent 48.5%,
+    var(--text) 48.5% 51.5%,
+    transparent 51.5%
+  );
+  animation: duel-a 2.4s steps(1) 2;
+}
+.duel [data-key='d'] {
+  border-color: var(--text);
+  background: var(--ch2);
+  color: var(--on-ch2);
+  animation: duel-d 2.4s steps(1) 2;
+}
+@keyframes duel-a {
+  0%,
+  70% {
+    border: 1.5px solid var(--text);
+    background: var(--ch2);
+    color: var(--on-ch2);
+  }
+  35% {
+    border: 1.5px dashed var(--text);
+    background: linear-gradient(
+      -45deg,
+      transparent 48.5%,
+      var(--text) 48.5% 51.5%,
+      transparent 51.5%
+    );
+    color: var(--text);
+  }
+}
+@keyframes duel-d {
+  0%,
+  70% {
+    border-color: var(--line-strong);
+    background: none;
+    color: var(--text);
+  }
+  35% {
+    border-color: var(--text);
+    background: var(--ch2);
+    color: var(--on-ch2);
+  }
+}
+.panel-caption {
+  position: absolute;
+  bottom: 0;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.duel-text span:first-child {
+  position: absolute;
+  bottom: 0;
+  opacity: 0;
+  white-space: nowrap;
+  animation: duel-one 2.4s steps(1) 2;
+}
+.duel-text span:last-child {
+  white-space: nowrap;
+  animation: duel-both 2.4s steps(1) 2;
+}
+@keyframes duel-one {
+  0%,
+  70% {
+    opacity: 1;
+  }
+  35% {
+    opacity: 0;
+  }
+}
+@keyframes duel-both {
+  0%,
+  70% {
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+}
+.plain-words {
+  padding: 2px 0 2px 14px;
+  border-left: 3px solid var(--warn);
+}
+
 /* --- command palette */
 .palette {
   width: min(580px, calc(100vw - 48px));
-  margin-top: 84px;
+  margin-top: 36px;
 }
 .palette-search {
   display: flex;
@@ -613,4 +774,10 @@ kbd {
   margin-left: 8px;
   font-family: var(--mono);
   font-size: 11px;
+}
+
+@media (max-width: 960px) {
+  :root:has(.window-controls) {
+    --controls: 114px;
+  }
 }

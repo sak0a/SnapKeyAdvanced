@@ -20,7 +20,8 @@ forgiveSlips();
 const root = document.documentElement.dataset;
 void store
   .getState()
-  .init()
+  // Only the first window after the config was created has no fragment.
+  .init(location.hash === '')
   .then(() => {
     // Lets the keyboard light up once; later views start at rest.
     root.intro = '';

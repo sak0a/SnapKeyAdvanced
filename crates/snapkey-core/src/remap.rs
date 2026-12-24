@@ -1,4 +1,4 @@
-//! The live remap list. Key groups are deliberately not an input here.
+//! The one-to-one remap list of a profile, without its key groups.
 
 use crate::config::Profile;
 use crate::keys::key_by_code;

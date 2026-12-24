@@ -65,7 +65,7 @@ export function BindingsView() {
   useEffect(() => {
     if (!takeNewBinding()) return;
     board.current?.querySelector<HTMLElement>('[data-code][tabindex="0"]')?.focus();
-    announce('New binding. Choose the key to change.');
+    announce('New remap. Choose the key to change.');
   }, [announce, takeNewBinding]);
 
   const errors = useMemo(() => {
@@ -114,10 +114,10 @@ export function BindingsView() {
     if (!next || !draft.from || !draft.to) return;
     const pair = `${name(draft.from)} → ${name(draft.to)}`;
     const label = draft.id
-      ? `Change binding to ${pair}`
+      ? `Change remap to ${pair}`
       : draft.swap
         ? `Swap ${name(draft.from)} and ${name(draft.to)}`
-        : `Add binding ${pair}`;
+        : `Add remap ${pair}`;
     if (mutate(label, () => next).ok) clear();
   };
 
@@ -127,7 +127,7 @@ export function BindingsView() {
     const next = applyDraft(config, { ...EMPTY, id: existing?.id ?? null, from, to });
     if (!next) return;
     const pair = `${name(from)} → ${name(to)}`;
-    const result = mutate(`${existing ? 'Change binding to' : 'Add binding'} ${pair}`, () => next);
+    const result = mutate(`${existing ? 'Change remap to' : 'Add remap'} ${pair}`, () => next);
     if (result.ok) clear();
     else setDraft({ ...EMPTY, from, to });
   };
@@ -148,7 +148,7 @@ export function BindingsView() {
   };
 
   const remove = (b: Binding) => {
-    mutate(`Delete binding ${name(b.from)} → ${name(b.to)}`, (c) =>
+    mutate(`Delete remap ${name(b.from)} → ${name(b.to)}`, (c) =>
       withActiveProfile(c, (p) => ({ ...p, bindings: p.bindings.filter((x) => x.id !== b.id) })),
     );
     if (draft.id === b.id) clear();
@@ -172,7 +172,7 @@ export function BindingsView() {
   else if (draft.from && draft.to) {
     hint = `Pressing ${name(draft.from)} will act as ${name(draft.to)}.`;
     if (chained && chained.to !== draft.from && !draft.swap)
-      hint += ` The binding on ${name(draft.to)} is not applied on top.`;
+      hint += ` The remap of ${name(draft.to)} is not applied on top.`;
   }
 
   return (
@@ -186,7 +186,7 @@ export function BindingsView() {
         <Keyboard
           layout={layout}
           profile={profile}
-          label="Keyboard, choose keys for a binding"
+          label="Keyboard, choose keys for a remap"
           hint="Use the arrow keys to move between keys and Enter to choose one."
           marks={choosing ? marks : undefined}
           trace={trace}
@@ -200,7 +200,7 @@ export function BindingsView() {
         <section
           className="composer"
           data-ready={(draft.from && draft.to && errors.length === 0) || undefined}
-          aria-label={draft.id ? 'Edit binding' : 'New binding'}
+          aria-label={draft.id ? 'Edit remap' : 'New remap'}
         >
           <div className="route">
             <Node
@@ -233,7 +233,7 @@ export function BindingsView() {
             ) : (
               <p className="hint">
                 {capturing && engineRunning
-                  ? 'Remapping is on, so keys that are already mapped arrive here as their target.'
+                  ? 'Remapping is on, so keys that are already remapped arrive here as their target.'
                   : hint}
               </p>
             )}
@@ -248,7 +248,7 @@ export function BindingsView() {
               </Button>
               {draft.from && draft.to && (
                 <Button variant="primary" disabled={errors.length > 0} onClick={commit}>
-                  {draft.id ? 'Save change' : 'Add binding'}
+                  {draft.id ? 'Save change' : 'Add remap'}
                 </Button>
               )}
               {choosing && (
@@ -260,13 +260,15 @@ export function BindingsView() {
           </div>
         </section>
 
-        <section ref={listSection} className="scroll" tabIndex={-1} aria-label="Bindings">
-          {profile.bindings.length === 0 && (
-            <Empty title="No bindings in this profile yet">
-              Bound keys fill with color and a wire leads to the key they act as.
+        <section ref={listSection} className="list-side" tabIndex={-1} aria-label="Remaps">
+          {profile.bindings.length === 0 ? (
+            <Empty title="No remaps in this profile yet">
+              Click a key on the board above, then the key it should act as.
             </Empty>
+          ) : (
+            <LiveState />
           )}
-          <ul ref={list} className="rows binding-list" aria-label="Bindings">
+          <ul ref={list} className="rows binding-list" aria-label="Remaps">
             {profile.bindings.map((b) => {
               const pair = `${name(b.from)} to ${name(b.to)}`;
               const onBoard = boardFor(layout).some((k) => k.code === b.from);
@@ -316,7 +318,29 @@ export function BindingsView() {
   );
 }
 
-/** One end of the binding being edited, drawn like a key on the board. */
+/** Whether the list has any effect right now, and the way to change that. */
+function LiveState() {
+  const running = useApp((s) => s.engine?.state === 'running');
+  const setView = useApp((s) => s.setView);
+  return (
+    <div className="live-state">
+      <p>
+        {running ? (
+          <>
+            <strong>Live.</strong> These work in your other apps now.
+          </>
+        ) : (
+          <>
+            <strong>Not live.</strong> These do nothing until you switch remapping on.
+          </>
+        )}
+      </p>
+      <Button onClick={() => setView('engine')}>{running ? 'Manage' : 'Go live'}</Button>
+    </div>
+  );
+}
+
+/** One end of the remap being edited, drawn like a key on the board. */
 function Node(p: {
   label: string;
   role: Slot;
@@ -346,7 +370,7 @@ function Node(p: {
   );
 }
 
-/** The wire between both ends. Clicking it makes the binding a swap. */
+/** The wire between both ends. Clicking it makes the remap a swap. */
 function RouteLink(p: { swap: boolean; fixed: boolean; onChange: (swap: boolean) => void }) {
   const wire = (
     <svg viewBox="0 0 88 24" aria-hidden>

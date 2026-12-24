@@ -35,6 +35,24 @@ export function defaultConfig(): Config {
         ],
       },
     ],
+    appRules: [],
+  };
+}
+
+/**
+ * Copy of the config with profile `id` removed. The active profile falls back to the first that
+ * remains, and any app rule that referenced the profile (enabled or not) is dropped so the config
+ * stays valid.
+ */
+export function withoutProfile(config: Config, id: string): Config {
+  const profiles = config.profiles.filter((p) => p.id !== id);
+  const activeProfileId =
+    config.activeProfileId === id ? (profiles[0]?.id ?? '') : config.activeProfileId;
+  return {
+    ...config,
+    profiles,
+    activeProfileId,
+    appRules: config.appRules.filter((r) => r.profileId !== id),
   };
 }
 
@@ -76,9 +94,9 @@ export function groupOf(groups: KeyGroup[], code: KeyCode): { group: KeyGroup; n
 
 export const RESOLUTIONS = {
   lastInput: {
-    label: 'Last input',
-    hint: 'The most recently pressed key wins. Releasing it restores the one still held.',
+    label: 'Last pressed',
+    hint: 'The key you pressed last wins. Let go of it and the one still held is back.',
   },
-  firstInput: { label: 'First input', hint: 'The key held longest stays active.' },
-  neutral: { label: 'Neutral', hint: 'While two or more are held, none is active.' },
+  firstInput: { label: 'First pressed', hint: 'The key held longest keeps winning.' },
+  neutral: { label: 'Neither', hint: 'While two or more are held, none of them comes out.' },
 } as const;

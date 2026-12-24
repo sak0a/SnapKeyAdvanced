@@ -1,36 +1,61 @@
 .app {
   display: grid;
-  grid-template: 48px 60px minmax(0, 1fr) / minmax(0, 1fr);
+  grid-template: var(--strip) auto minmax(0, 1fr) / minmax(0, 1fr);
   height: 100%;
 }
 
 /* --- navigation: words only */
+/* It is also the title bar: empty areas move the window. */
 .topbar {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 0 calc(var(--page) - 12px);
+  align-items: stretch;
+  padding-left: var(--page);
   border-bottom: 1px solid var(--line);
+  cursor: default;
 }
-.topbar ul {
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-right: 20px;
+  font-family: var(--display);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.brand img {
+  border-radius: 5px;
+}
+.topbar nav {
   position: relative;
   display: flex;
+  flex: 1;
+  align-items: stretch;
+  min-width: 0;
+  padding-right: calc(var(--page) - 12px);
 }
-.topbar li button {
-  height: 48px;
-  padding: 0 12px;
+.topbar ul {
+  display: flex;
+}
+/* Icons stand in for the secondary names where the window is narrow. */
+.nav-link svg {
+  display: none;
+}
+/* The top edge stays free: Windows uses it to resize the window. */
+.nav-link,
+.engine-state {
+  height: calc(var(--strip) - 7px);
+  margin-top: 6px;
+  padding: 0 12px 6px;
   border: 0;
   background: none;
   color: var(--muted);
   white-space: nowrap;
 }
-.topbar li button:hover,
-.topbar li button[aria-current] {
+.nav-link:is(:hover, [aria-current]) {
   color: var(--text);
 }
 .topbar button:focus-visible {
-  outline-offset: -4px;
+  outline-offset: -3px;
   border-radius: 8px;
 }
 .nav-marker {
@@ -45,23 +70,83 @@
   transition: transform var(--mid) var(--out);
   pointer-events: none;
 }
+
+/* What is live. A switch symbol in a pill, so that it does not read as one more page. */
 .engine-state {
-  display: inline-flex;
+  margin-left: auto;
+  padding-inline: 8px;
+}
+.engine-pill {
+  display: flex;
   align-items: center;
   gap: 10px;
-  height: 48px;
-  padding: 0 12px;
-  border: 0;
-  background: none;
-  color: var(--muted);
-  white-space: nowrap;
+  height: 30px;
+  padding: 0 13px;
+  border: 1px solid var(--line-strong);
+  border-radius: 15px;
+  font-variant-numeric: tabular-nums;
 }
-.engine-state:hover,
+.engine-state:is(:hover, [aria-current]) {
+  color: var(--text);
+}
+.engine-state[aria-current] .engine-pill {
+  border-color: var(--text);
+  background: var(--cell);
+}
+nav:has(.engine-state[aria-current]) .nav-marker {
+  opacity: 0;
+}
+.engine-state:hover .engine-pill {
+  background: var(--cell);
+}
 .engine-state[data-state='running'] {
   color: var(--text);
+  font-weight: 600;
+}
+.engine-state[data-state='running'] .engine-pill {
+  border-color: var(--ch1-line);
 }
 .engine-state[data-state='error'] {
   color: var(--danger);
+}
+
+/* --- minimize, maximize, close */
+.window-controls {
+  display: flex;
+  flex: none;
+}
+.window-controls button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+}
+.window-controls svg {
+  width: 11px;
+  height: 11px;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+  stroke-linecap: round;
+}
+.window-controls button:hover {
+  background: var(--cell);
+  color: var(--text);
+}
+.window-controls button:active {
+  background: var(--hover);
+}
+.window-controls button:last-child:hover {
+  background: #a93226;
+  color: #ffffff;
+}
+.window-controls button:last-child:active {
+  background: #8a261c;
 }
 
 /* Open lever when off, closed line when on. */
@@ -94,20 +179,55 @@
 
 /* --- title of the view, latest change, tools */
 .head {
+  min-width: 0;
+  padding: 10px var(--page) 0;
+}
+.head-row {
   display: flex;
   align-items: center;
   gap: 4px;
-  min-width: 0;
-  padding: 10px calc(var(--page) - 8px) 0 var(--page);
+  margin-right: -8px;
+}
+.purpose {
+  max-width: 860px;
+  padding: 2px 0 4px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 32px;
+  padding: 6px 0 4px;
+}
+.steps li {
+  display: flex;
+  gap: 9px;
+}
+.steps li > span {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  font-family: var(--mono);
+  font-size: 11px;
+}
+.icon-btn[aria-expanded='true'] {
+  color: var(--text);
 }
 .head-title {
   display: flex;
-  gap: 6px;
+  align-items: center;
+  gap: 8px;
   flex: none;
   white-space: nowrap;
   animation: fade var(--mid) var(--out);
 }
 .head-count {
+  align-self: flex-start;
   padding-top: 4px;
   color: var(--muted);
   font-family: var(--mono);
@@ -220,6 +340,9 @@ main:has(> .notice) > .view {
 }
 
 /* --- first load */
+.app > :is(.boot, .load-failed) {
+  grid-row: 2 / -1;
+}
 .boot {
   display: grid;
   place-items: center;
@@ -233,32 +356,78 @@ main:has(> .notice) > .view {
   animation: fade 400ms 150ms var(--out) backwards;
 }
 
+/* Leaves room for one more view next to the longest status. */
+@media (max-width: 1100px) {
+  [data-secondary] .nav-link {
+    width: 40px;
+    padding-inline: 8px;
+  }
+  [data-secondary] span {
+    position: absolute;
+    width: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  [data-secondary] svg {
+    display: block;
+    margin: auto;
+  }
+}
 @media (max-width: 960px) {
   :root {
     --page: 20px;
   }
-  .topbar li button {
-    padding: 0 9px;
+  .brand > span {
+    display: none;
+  }
+  .brand {
+    margin-right: 8px;
+  }
+  .topbar nav {
+    padding-right: 4px;
+  }
+  .nav-link {
+    padding-inline: 8px;
+  }
+  .engine-state {
+    padding-inline: 4px;
+  }
+  [data-secondary] .nav-link {
+    width: 36px;
+  }
+  .engine-pill {
+    gap: 7px;
+    padding-inline: 10px;
+  }
+  .engine-pill .breaker {
+    width: 26px;
+  }
+  .engine-state[data-state='running'] .breaker {
+    display: none;
+  }
+  .window-controls button {
+    width: 38px;
+  }
+  .steps {
+    column-gap: 18px;
+  }
+  .purpose {
+    font-size: 13px;
   }
   .nav-marker {
-    transform: translateX(calc(var(--mx, 0px) + 9px)) scaleX(calc((var(--mw, 18) - 18) / 100));
-  }
-  .engine-count {
-    position: absolute;
-    clip-path: inset(50%);
+    transform: translateX(calc(var(--mx, 0px) + 8px)) scaleX(calc((var(--mw, 16) - 16) / 100));
   }
 }
 @media (max-height: 640px) {
-  .app {
-    grid-template-rows: 44px 48px minmax(0, 1fr);
+  :root {
+    --strip: 44px;
+  }
+  .head {
+    padding-top: 4px;
   }
   h1 {
     font-size: 30px;
     line-height: 36px;
-  }
-  .topbar li button,
-  .engine-state {
-    height: 44px;
   }
 }
 @media (min-width: 1400px) {

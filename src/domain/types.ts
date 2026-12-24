@@ -40,11 +40,36 @@ export interface Profile {
   groups: KeyGroup[];
 }
 
+/** What the engine does while an app rule's executable is in the foreground. */
+export type AppAction = 'block' | 'profile';
+
+/** A per-application rule, matched by the foreground executable's file name. */
+export interface AppRule {
+  id: string;
+  /** Lowercase file name, e.g. "game.exe": no path, ends with .exe. */
+  exe: string;
+  action: AppAction;
+  /** Required for `profile`, absent for `block`. */
+  profileId?: string;
+  /** Only meaningful for `profile`: apply that profile's key groups to real input. */
+  applyGroups: boolean;
+  enabled: boolean;
+}
+
 export interface Config {
   schemaVersion: 4;
   activeProfileId: string;
   settings: Settings;
   profiles: Profile[];
+  /** Per-application rules, 0..=64. May be absent on load; always written. */
+  appRules: AppRule[];
+}
+
+/** A publisher's note that it prohibits input-assistance tools. Display only; blocks nothing. */
+export interface ProhibitionAdvisory {
+  exe: string;
+  title: string;
+  reason: string;
 }
 
 export interface ValidationError {
@@ -105,13 +130,28 @@ export interface AppInfo {
   version: string;
   platform: 'windows' | 'linux' | 'macos';
   configPath: string;
-  capabilities: { sessionRemap: boolean; systemRemap: boolean; tray: boolean };
+  capabilities: { sessionRemap: boolean; systemRemap: boolean; tray: boolean; appRules: boolean };
+}
+
+/** Which plan entry applies to the foreground application and why. */
+export interface AppliedRule {
+  kind: 'default' | 'profile' | 'blocked';
+  /** The matched rule's id; set for `profile` and `blocked`. */
+  ruleId: string | null;
+  /** The profile whose remaps apply; null for `blocked`. */
+  profileId: string | null;
+  /** Whether that profile's key groups act on real input. */
+  groupsLive: boolean;
 }
 
 export interface EngineStatus {
   state: 'stopped' | 'running' | 'error';
   activeBindings: number;
   lastError: string | null;
+  /** Lowercase file name of the foreground app; null when stopped or unknown. */
+  foregroundExe: string | null;
+  /** The default entry (kind `default`, nulls, groupsLive false) when stopped. */
+  appliedRule: AppliedRule;
   stats: {
     eventsSeen: number;
     eventsRemapped: number;
@@ -156,4 +196,6 @@ export const LIMITS = {
   groupKeysMax: 8,
   name: 40,
   simEvents: 2000,
+  appRules: 64,
+  exeChars: 64,
 } as const;

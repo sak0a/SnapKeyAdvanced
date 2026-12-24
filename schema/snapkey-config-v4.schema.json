@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "SnapKey Advanced configuration v4",
-  "$comment": "Structural rules only. The application additionally requires: ids unique in their scope, activeProfileId naming an existing profile, from != to, at most one enabled binding per from in a profile, and each key in at most one group per profile.",
+  "$comment": "Structural rules only. The application additionally requires: ids unique in their scope, activeProfileId naming an existing profile, from != to, at most one enabled binding per from in a profile, each key in at most one group per profile, profileId of an app rule naming an existing profile, at most one enabled app rule per exe, and no uppercase letters in exe beyond ASCII either.",
   "type": "object",
   "description": "Configuration file of SnapKey Advanced 4.",
   "additionalProperties": false,
@@ -27,6 +27,14 @@
       "maxItems": 32,
       "items": {
         "$ref": "#/$defs/profile"
+      }
+    },
+    "appRules": {
+      "type": "array",
+      "maxItems": 64,
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/appRule"
       }
     }
   },
@@ -269,7 +277,7 @@
     },
     "keyGroup": {
       "type": "object",
-      "description": "Opposing keys, evaluated only by the offline simulator.",
+      "description": "Opposing keys. Applied to live input only in applications whose app rule sets applyGroups.",
       "additionalProperties": false,
       "required": [
         "id",
@@ -305,6 +313,62 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 5
+        }
+      }
+    },
+    "appRule": {
+      "type": "object",
+      "description": "What applies while an application is in the foreground.",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "exe",
+        "action",
+        "applyGroups",
+        "enabled"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/itemId"
+        },
+        "exe": {
+          "description": "Lowercase file name of the executable, without a path.",
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^(?!\\s)[^\\u0000-\\u001fA-Z\\\\/:*?\"<>|]+\\.exe$"
+        },
+        "action": {
+          "enum": [
+            "block",
+            "profile"
+          ]
+        },
+        "profileId": {
+          "$ref": "#/$defs/profileId"
+        },
+        "applyGroups": {
+          "description": "Apply the key groups of the profile. No effect with action block.",
+          "type": "boolean"
+        },
+        "enabled": {
+          "type": "boolean"
+        }
+      },
+      "if": {
+        "properties": {
+          "action": {
+            "const": "profile"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "profileId"
+        ]
+      },
+      "else": {
+        "properties": {
+          "profileId": false
         }
       }
     }

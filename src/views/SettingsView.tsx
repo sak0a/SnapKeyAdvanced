@@ -65,7 +65,7 @@ export function SettingsView() {
             title="Keyboard layout"
             text={
               <>
-                Changes the letters shown on keys. Bindings stay on the same physical keys.
+                Changes the letters shown on keys. Remaps stay on the same physical keys.
                 <span className="layout-now">
                   <span className="layout-keys" aria-hidden>
                     {PREVIEW.map((code) => legendFor(code, layout).main).join(' ')}

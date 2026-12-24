@@ -22,7 +22,7 @@ export function BoardDisplay({ layout, profile, code, dropTarget, live }: Props)
   let side = '';
 
   if (code && dropTarget !== undefined) {
-    top = 'New binding';
+    top = 'New remap';
     main = `${name(code)} → ${dropTarget ? name(dropTarget) : '…'}`;
   } else if (live && live.held.length > 0) {
     top = 'Output';
@@ -33,7 +33,7 @@ export function BoardDisplay({ layout, profile, code, dropTarget, live }: Props)
       profile.bindings.find((b) => b.from === code);
     const group = profile.groups.find((g) => g.keys.includes(code));
     top = code;
-    side = group?.name ?? (binding ? '' : 'not bound');
+    side = group?.name ?? (binding ? '' : 'not remapped');
     main = binding
       ? `${name(code)} → ${name(binding.to)}${binding.enabled ? '' : ' (off)'}`
       : name(code);

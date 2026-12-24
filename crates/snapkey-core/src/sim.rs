@@ -1,16 +1,16 @@
 //! Deterministic offline simulator for bindings and key groups.
 //!
+//! The state machine is [`crate::resolver`], which the live engine uses as well.
 //! State is a pure function of the ordered list of held input keys: each is mapped through
 //! the enabled bindings, then groups are resolved on the mapped keys. All reported
 //! [`KeyState`] keys are therefore *mapped* keys; the unmapped key is in [`SimStep::input`].
 //! When two input keys map to the same key, it stays held until both are released.
 
-use crate::config::{
-    quote, validate_profile, KeyCode, KeyGroup, Profile, Resolution, ValidationError,
-};
-use crate::keys::key_by_code;
+use crate::config::{quote, validate_profile, KeyCode, KeyGroup, Profile, ValidationError};
+use crate::keys::{key_by_code, key_by_scancode};
+use crate::plan::ProfilePlan;
+use crate::resolver::Resolver;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
 
 /// Maximum number of events per [`simulate`] call.
 pub const MAX_EVENTS: usize = 2000;
@@ -123,59 +123,39 @@ fn first_message(errors: &[ValidationError]) -> String {
     errors.first().map(ToString::to_string).unwrap_or_default()
 }
 
-/// A held input key and what it maps to.
-struct Held {
-    input: &'static str,
-    mapped: &'static str,
-}
-
 /// Runs `events` through the bindings and groups of `profile`.
 ///
 /// Repeated presses of a held key and releases of a key that is not held are no-op steps
-/// with empty `outputs`.
+/// with empty `outputs`. Decisions come from [`Resolver`], the same code the live engine uses.
 pub fn simulate(profile: &Profile, events: &[SynthEvent]) -> Result<SimulationResult, SimError> {
     if events.len() > MAX_EVENTS {
         return Err(SimError::TooManyEvents(events.len()));
     }
     validate_profile(profile).map_err(SimError::InvalidProfile)?;
 
-    let bindings: HashMap<&str, &'static str> = profile
-        .bindings
-        .iter()
-        .filter(|b| b.enabled)
-        .filter_map(|b| Some((b.from.as_str(), key_by_code(&b.to)?.code)))
-        .collect();
-
-    let mut held: Vec<Held> = Vec::new();
+    let mut resolver = Resolver::new(&ProfilePlan::new(profile, true));
     let mut state = KeyState::default();
     let mut steps = Vec::with_capacity(events.len());
     for (index, event) in events.iter().enumerate() {
-        let input = key_by_code(&event.code)
-            .ok_or_else(|| SimError::UnknownKey {
-                index,
-                code: event.code.clone(),
-            })?
-            .code;
-        let position = held.iter().position(|h| h.input == input);
-        match (event.down, position) {
-            (true, None) => held.push(Held {
-                input,
-                mapped: bindings.get(input).copied().unwrap_or(input),
-            }),
-            (false, Some(i)) => {
-                held.remove(i);
-            }
-            _ => {}
-        }
-        let (next, conflicts) = resolve(&held, &profile.groups);
-        let outputs = transitions(&state.logical_down, &next.logical_down);
-        state = next;
+        let input = key_by_code(&event.code).ok_or_else(|| SimError::UnknownKey {
+            index,
+            code: event.code.clone(),
+        })?;
+        let outputs = resolver
+            .on_event(input.scancode, event.down)
+            .iter()
+            .map(|o| OutputEvent {
+                code: code_of(o.scancode).into(),
+                down: o.down,
+            })
+            .collect();
+        state = key_state(&resolver);
         steps.push(SimStep {
             index,
             input: event.clone(),
+            conflicts: conflicts(&state, &profile.groups),
             state: state.clone(),
             outputs,
-            conflicts,
         });
     }
     Ok(SimulationResult {
@@ -184,58 +164,42 @@ pub fn simulate(profile: &Profile, events: &[SynthEvent]) -> Result<SimulationRe
     })
 }
 
-fn resolve(held: &[Held], groups: &[KeyGroup]) -> (KeyState, Vec<Conflict>) {
-    let mut physical: Vec<&'static str> = Vec::new();
-    for h in held {
-        if !physical.contains(&h.mapped) {
-            physical.push(h.mapped);
-        }
-    }
-
-    let mut suppressed: Vec<&'static str> = Vec::new();
-    let mut conflicts = Vec::new();
-    for group in groups {
-        let is_member = |code: &str| group.keys.iter().any(|k| k == code);
-        let members: Vec<_> = physical.iter().copied().filter(|c| is_member(c)).collect();
-        if members.len() < 2 {
-            continue;
-        }
-        let winner = match group.resolution {
-            Resolution::FirstInput => members.first().copied(),
-            // Searched in `held`, so a second input key mapped to a member counts as a press.
-            Resolution::LastInput => held.iter().rev().map(|h| h.mapped).find(|c| is_member(c)),
-            Resolution::Neutral => None,
-        };
-        suppressed.extend(members.iter().filter(|c| Some(**c) != winner));
-        conflicts.push(Conflict {
-            group_id: group.id.clone(),
-            keys: members.iter().map(ToString::to_string).collect(),
-            winner: winner.map(String::from),
-        });
-    }
-
-    let (suppressed, logical): (Vec<&str>, Vec<&str>) =
-        physical.iter().partition(|c| suppressed.contains(c));
-    let owned = |codes: Vec<&str>| codes.into_iter().map(String::from).collect();
-    let state = KeyState {
-        physical_down: owned(physical),
-        logical_down: owned(logical),
-        suppressed: owned(suppressed),
-    };
-    (state, conflicts)
+/// The resolver only returns keys of the event or the plan, which all come from the table.
+fn code_of(scancode: u16) -> &'static str {
+    key_by_scancode(scancode).map_or("", |k| k.code)
 }
 
-fn transitions(before: &[KeyCode], after: &[KeyCode]) -> Vec<OutputEvent> {
-    let missing_from = |other: &[KeyCode], keys: &[KeyCode], down| {
-        keys.iter()
-            .filter(|k| !other.contains(k))
-            .map(|k| OutputEvent {
-                code: k.clone(),
-                down,
-            })
-            .collect::<Vec<_>>()
+fn key_state(resolver: &Resolver) -> KeyState {
+    let mut state = KeyState::default();
+    for key in resolver.held_targets() {
+        let code = code_of(key);
+        if state.physical_down.iter().any(|c| c == code) {
+            continue;
+        }
+        state.physical_down.push(code.into());
+        if resolver.is_down(key) {
+            state.logical_down.push(code.into());
+        } else {
+            state.suppressed.push(code.into());
+        }
+    }
+    state
+}
+
+fn conflicts(state: &KeyState, groups: &[KeyGroup]) -> Vec<Conflict> {
+    let members = |group: &KeyGroup, keys: &[KeyCode]| -> Vec<KeyCode> {
+        let is_member = |k: &&KeyCode| group.keys.contains(k);
+        keys.iter().filter(is_member).cloned().collect()
     };
-    let mut outputs = missing_from(after, before, false);
-    outputs.extend(missing_from(before, after, true));
-    outputs
+    groups
+        .iter()
+        .filter_map(|group| {
+            let keys = members(group, &state.physical_down);
+            (keys.len() >= 2).then(|| Conflict {
+                group_id: group.id.clone(),
+                winner: members(group, &state.logical_down).pop(),
+                keys,
+            })
+        })
+        .collect()
 }

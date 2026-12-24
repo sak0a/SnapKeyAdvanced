@@ -10,7 +10,12 @@ export function validateConfig(input: unknown): ValidationError[] {
   const errors: ValidationError[] = [];
   const add = (path: string, code: string, message: string) => errors.push({ path, code, message });
 
-  const object = (v: unknown, path: string, fields: string[]): Record<string, unknown> | null => {
+  const object = (
+    v: unknown,
+    path: string,
+    fields: string[],
+    optional: string[] = [],
+  ): Record<string, unknown> | null => {
     if (typeof v !== 'object' || v === null || Array.isArray(v)) {
       add(path, 'invalid_value', 'Expected an object.');
       return null;
@@ -18,8 +23,9 @@ export function validateConfig(input: unknown): ValidationError[] {
     const o = v as Record<string, unknown>;
     for (const f of fields)
       if (!(f in o)) add(`${path}/${f}`, 'missing_field', `"${f}" is missing.`);
+    const allowed = [...fields, ...optional];
     for (const f of Object.keys(o))
-      if (!fields.includes(f)) add(`${path}/${f}`, 'unknown_field', `Unknown field "${f}".`);
+      if (!allowed.includes(f)) add(`${path}/${f}`, 'unknown_field', `Unknown field "${f}".`);
     return o;
   };
   const list = (
@@ -68,8 +74,32 @@ export function validateConfig(input: unknown): ValidationError[] {
     if (v !== undefined && (typeof v !== 'string' || !isSupportedCode(v)))
       add(path, 'unknown_key', `Unknown key code "${String(v)}".`);
   };
+  // A bare, lowercase ".exe" file name Windows allows: no path, no leading space, no control
+  // characters and none of \ / : * ? " < > |.
+  const isExeName = (v: string) =>
+    [...v].length <= LIMITS.exeChars &&
+    v.toLowerCase() === v &&
+    v.endsWith('.exe') &&
+    v.length > '.exe'.length &&
+    !/^\s/.test(v) &&
+    // eslint-disable-next-line no-control-regex
+    !/[\u0000-\u001f\\/:*?"<>|]/.test(v);
+  const exe = (v: unknown, path: string) => {
+    if (v === undefined) return;
+    if (typeof v !== 'string' || !isExeName(v))
+      add(
+        path,
+        'invalid_exe',
+        `Enter a lowercase program file name like "game.exe", with no folder and at most ${LIMITS.exeChars} characters.`,
+      );
+  };
 
-  const root = object(input, '', ['schemaVersion', 'activeProfileId', 'settings', 'profiles']);
+  const root = object(
+    input,
+    '',
+    ['schemaVersion', 'activeProfileId', 'settings', 'profiles'],
+    ['appRules'],
+  );
   if (!root) return errors;
   if (root.schemaVersion !== undefined && root.schemaVersion !== 4)
     add('/schemaVersion', 'unsupported_schema_version', 'Only schema version 4 is supported.');
@@ -117,10 +147,10 @@ export function validateConfig(input: unknown): ValidationError[] {
       key(b.to, `${bp}/to`);
       bool(b.enabled, `${bp}/enabled`);
       if (b.from !== undefined && b.from === b.to)
-        add(`${bp}/to`, 'self_binding', 'A key cannot be mapped to itself.');
+        add(`${bp}/to`, 'self_binding', 'A key cannot act as itself.');
       if (b.enabled === true) {
         if (enabledFrom.has(b.from))
-          add(`${bp}/from`, 'duplicate_binding', 'This key already has an enabled binding.');
+          add(`${bp}/from`, 'duplicate_binding', 'This key already has a remap that is on.');
         enabledFrom.add(b.from);
       }
     });
@@ -156,5 +186,35 @@ export function validateConfig(input: unknown): ValidationError[] {
 
   if (root.activeProfileId !== undefined && !profileIds.has(root.activeProfileId))
     add('/activeProfileId', 'active_profile_not_found', 'The active profile does not exist.');
+
+  // App rules mirror the core's checks and codes so editors can show inline messages.
+  const ruleIds = new Set<unknown>();
+  const enabledExes = new Set<unknown>();
+  list(root.appRules, '/appRules', 0, LIMITS.appRules, 'app rules', [
+    '',
+    'too_many_app_rules',
+  ]).forEach((raw, ri) => {
+    const rp = `/appRules/${ri}`;
+    const r = object(raw, rp, ['id', 'exe', 'action', 'applyGroups', 'enabled'], ['profileId']);
+    if (!r) return;
+    id(r.id, `${rp}/id`, ruleIds, ITEM_ID);
+    exe(r.exe, `${rp}/exe`);
+    if (r.enabled === true && typeof r.exe === 'string') {
+      if (enabledExes.has(r.exe))
+        add(`${rp}/exe`, 'duplicate_exe', `"${r.exe}" already has a rule that is on.`);
+      enabledExes.add(r.exe);
+    }
+    oneOf(r.action, `${rp}/action`, ['block', 'profile']);
+    bool(r.applyGroups, `${rp}/applyGroups`);
+    bool(r.enabled, `${rp}/enabled`);
+    if (r.action === 'profile') {
+      if (r.profileId === undefined)
+        add(`${rp}/profileId`, 'profile_required', 'Choose a profile for this rule.');
+      else if (!profileIds.has(r.profileId))
+        add(`${rp}/profileId`, 'profile_not_found', 'The chosen profile does not exist.');
+    } else if (r.action === 'block' && r.profileId !== undefined) {
+      add(`${rp}/profileId`, 'profile_not_allowed', 'A block rule cannot name a profile.');
+    }
+  });
   return errors;
 }

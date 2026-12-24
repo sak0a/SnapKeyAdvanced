@@ -31,6 +31,7 @@
   --g4: light-dark(#bd2473, #ff86bd);
   --g5: light-dark(#746000, #dfce5a);
 
+  --strip: 48px;
   --page: 28px;
   --fast: 120ms;
   --mid: 200ms;
@@ -185,6 +186,19 @@ img {
 }
 .num {
   font-variant-numeric: tabular-nums;
+}
+.tag {
+  flex: none;
+  padding: 0 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 11px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 20px;
+  white-space: nowrap;
 }
 .eyebrow {
   margin-bottom: 8px;

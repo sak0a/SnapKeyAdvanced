@@ -1,5 +1,6 @@
 //! Windows implementation, built only on documented Win32 facilities.
 
+mod foreground;
 mod hook;
 mod layout;
 mod registry;

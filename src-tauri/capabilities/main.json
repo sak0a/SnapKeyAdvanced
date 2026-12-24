@@ -1,6 +1,14 @@
 {
   "identifier": "main",
-  "description": "The window may listen to shell events. App commands need no entry; nothing else is granted.",
+  "description": "Shell events and the title bar the window draws itself. App commands need no entry; nothing else is granted.",
   "windows": ["main"],
-  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-is-maximized",
+    "core:window:allow-start-dragging",
+    "core:window:allow-close"
+  ]
 }

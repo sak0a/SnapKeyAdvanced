@@ -21,6 +21,13 @@ pub enum PlatformError {
         /// What is wrong with it.
         reason: &'static str,
     },
+    /// A key group cannot be used.
+    InvalidGroup {
+        /// The offending member's scancode.
+        key: u16,
+        /// What is wrong with it.
+        reason: &'static str,
+    },
     /// Administrator rights are required.
     AccessDenied,
     /// The installed `Scancode Map` value is malformed.
@@ -42,6 +49,7 @@ impl PlatformError {
             Self::AlreadyRunning => "alreadyRunning",
             Self::NotRunning => "notRunning",
             Self::InvalidMapping { .. } => "invalidMapping",
+            Self::InvalidGroup { .. } => "invalidGroup",
             Self::AccessDenied => "accessDenied",
             Self::MalformedScancodeMap(_) => "malformedScancodeMap",
             Self::Os { .. } => "osError",
@@ -57,6 +65,9 @@ impl fmt::Display for PlatformError {
             Self::NotRunning => f.write_str("the remap engine is not running"),
             Self::InvalidMapping { from, to, reason } => {
                 write!(f, "invalid mapping {from:#06x} -> {to:#06x}: {reason}")
+            }
+            Self::InvalidGroup { key, reason } => {
+                write!(f, "invalid key group member {key:#06x}: {reason}")
             }
             Self::AccessDenied => f.write_str("administrator rights are required"),
             Self::MalformedScancodeMap(e) => write!(f, "the Scancode Map value is malformed: {e}"),

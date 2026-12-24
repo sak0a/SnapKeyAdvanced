@@ -14,7 +14,7 @@ import { ConfirmDialog } from '../components/Dialog';
 import { ImportDialog } from '../components/ImportDialog';
 import { MiniBoard } from '../components/MiniBoard';
 import { Button, IconButton, NameField } from '../components/ui';
-import { newId, uniqueName } from '../domain/config';
+import { newId, uniqueName, withoutProfile } from '../domain/config';
 import { LIMITS, type ImportResult, type Profile } from '../domain/types';
 import { useExportConfig } from '../hooks/useExportConfig';
 import { useLayout } from '../hooks/useLayout';
@@ -59,12 +59,7 @@ export function ProfilesView() {
     add({ ...structuredClone(p), id: newId('p'), name }, `Duplicate ${p.name}`);
   };
 
-  const remove = (p: Profile) =>
-    mutate(`Delete ${p.name}`, (c) => {
-      const rest = c.profiles.filter((x) => x.id !== p.id);
-      const next = c.activeProfileId === p.id ? rest[0]?.id : c.activeProfileId;
-      return { ...c, profiles: rest, activeProfileId: next ?? '' };
-    });
+  const remove = (p: Profile) => mutate(`Delete ${p.name}`, (c) => withoutProfile(c, p.id));
 
   const importFile = async () => {
     try {
@@ -133,7 +128,7 @@ export function ProfilesView() {
                 )}
                 <div className="profile-tools">
                   <span className="muted">
-                    {plural(p.bindings.length, 'binding')}, {plural(p.groups.length, 'group')}
+                    {plural(p.bindings.length, 'remap')}, {plural(p.groups.length, 'key group')}
                   </span>
                   <IconButton
                     id={`rename-${p.id}`}
@@ -209,9 +204,19 @@ export function ProfilesView() {
           onConfirm={() => remove(open.profile)}
         >
           <p>
-            This removes {plural(open.profile.bindings.length, 'binding')} and{' '}
-            {plural(open.profile.groups.length, 'group')}. You can undo it until you close the app.
+            This removes {plural(open.profile.bindings.length, 'remap')} and{' '}
+            {plural(open.profile.groups.length, 'key group')}. You can undo it until you close the
+            app.
           </p>
+          {(() => {
+            const rules = config.appRules.filter((r) => r.profileId === open.profile.id);
+            return rules.length > 0 ? (
+              <p>
+                {plural(rules.length, 'app rule')} that {rules.length === 1 ? 'runs' : 'run'} this
+                profile {rules.length === 1 ? 'is' : 'are'} removed too.
+              </p>
+            ) : null;
+          })()}
         </ConfirmDialog>
       )}
       {open?.kind === 'reset' && (

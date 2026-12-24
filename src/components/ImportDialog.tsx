@@ -46,7 +46,7 @@ export function ImportDialog({ initial, onClose }: Props) {
     return (
       <Dialog
         title="Review import"
-        wide
+        size="wide"
         onClose={onClose}
         footer={
           <>
@@ -59,7 +59,7 @@ export function ImportDialog({ initial, onClose }: Props) {
       >
         <Notice tone="warning">
           Applying replaces all current profiles and settings. You can undo it until you close the
-          app.{live && ' Remapping is on, so the imported bindings work right away.'}
+          app.{live && ' Remapping is on, so the imported remaps work right away.'}
         </Notice>
         {migration && (
           <p>
@@ -70,7 +70,7 @@ export function ImportDialog({ initial, onClose }: Props) {
           <thead>
             <tr>
               <th scope="col">Profile</th>
-              <th scope="col">Bindings</th>
+              <th scope="col">Remaps</th>
               <th scope="col">Groups</th>
             </tr>
           </thead>
@@ -93,7 +93,7 @@ export function ImportDialog({ initial, onClose }: Props) {
   return (
     <Dialog
       title={fromFile ? 'This file cannot be imported' : 'Paste a configuration'}
-      wide
+      size="wide"
       onClose={onClose}
       footer={
         fromFile ? (

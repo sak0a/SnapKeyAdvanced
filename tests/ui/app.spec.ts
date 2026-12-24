@@ -7,13 +7,13 @@ test('creates a binding with the mouse, then undoes and redoes it', async ({ pag
   await open(page);
   await key(page, 'KeyA').click();
   await key(page, 'KeyB').click();
-  await page.getByRole('button', { name: 'Add binding' }).click();
+  await page.getByRole('button', { name: 'Add remap' }).click();
   await expect(key(page, 'KeyA')).toHaveAccessibleName('A key, mapped to B, in group Horizontal');
   await expect(bindingRows(page)).toHaveCount(1);
 
   await page.keyboard.press('Control+z');
-  await expect(page.getByText('No bindings in this profile yet')).toBeVisible();
-  await expect(page.getByRole('status')).toHaveText('Undone: Add binding A → B');
+  await expect(page.getByText('No remaps in this profile yet')).toBeVisible();
+  await expect(page.getByRole('status')).toHaveText('Undone: Add remap A → B');
   await page.keyboard.press('Control+Shift+z');
   await expect(bindingRows(page)).toHaveCount(1);
   await page
@@ -43,7 +43,7 @@ test('creates a binding with the keyboard only', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(key(page, 'KeyS')).toHaveAttribute('data-mark', 'to');
 
-  const add = page.getByRole('button', { name: 'Add binding' });
+  const add = page.getByRole('button', { name: 'Add remap' });
   for (let i = 0; i < 8; i++) {
     await page.keyboard.press('Tab');
     if (await add.evaluate((el) => el === document.activeElement)) break;
@@ -57,11 +57,12 @@ test('reaches every view with the keyboard', async ({ page }) => {
   await open(page);
   await page.keyboard.press('Tab');
   for (const name of [
-    'Bindings',
-    'Groups',
+    'Remap keys',
+    'Key groups',
     'Test bench',
     'Profiles',
     'Remapping',
+    'App rules',
     'Settings',
     'About',
   ]) {
@@ -92,15 +93,15 @@ test('shows validation inline and blocks invalid bindings', async ({ page }) => 
   await key(page, 'KeyA').click();
   await page.getByRole('button', { name: 'Press a key', exact: true }).click();
   await page.keyboard.press('KeyA');
-  await expect(page.getByRole('alert')).toHaveText('A key cannot be mapped to itself.');
-  await expect(page.getByRole('button', { name: 'Add binding' })).toBeDisabled();
+  await expect(page.getByRole('alert')).toHaveText('A key cannot act as itself.');
+  await expect(page.getByRole('button', { name: 'Add remap' })).toBeDisabled();
   await page.keyboard.press('Escape');
 
   // Swapping with a key that is already mapped conflicts with its binding.
   await page.getByLabel('Swap both keys').check();
   await key(page, 'KeyA').click();
   await key(page, 'KeyJ').click();
-  await expect(page.getByRole('alert')).toHaveText('This key already has an enabled binding.');
+  await expect(page.getByRole('alert')).toHaveText('This key already has a remap that is on.');
 });
 
 test('edits, disables and deletes a binding', async ({ page }) => {
@@ -117,8 +118,8 @@ test('edits, disables and deletes a binding', async ({ page }) => {
 
 test('creates, edits and deletes groups', async ({ page }) => {
   await open(page);
-  await goTo(page, 'Groups');
-  await expect(page.getByText('never applied to live input')).toBeVisible();
+  await goTo(page, 'Key groups');
+  await expect(page.getByText('only in the apps you allow in App rules')).toBeVisible();
   await page.getByRole('button', { name: 'New group' }).click();
   const create = page.getByRole('button', { name: 'Create group' });
   await expect(create).toBeDisabled();
@@ -130,7 +131,7 @@ test('creates, edits and deletes groups', async ({ page }) => {
   await create.click();
   await expect(key(page, 'KeyJ')).toHaveAccessibleName(/in group Lean/);
 
-  await page.getByRole('radio', { name: 'Neutral' }).check();
+  await page.getByRole('radio', { name: 'Neither' }).check();
   await page.getByRole('radio', { name: /Teal/ }).check();
   await key(page, 'KeyL').click();
   await expect(page.getByRole('alert')).toContainText('at least 2 keys');
@@ -162,7 +163,7 @@ test.describe('test bench', () => {
     await page.getByRole('button', { name: 'Start test' }).click();
     await page.keyboard.down('KeyA');
     await page.keyboard.down('KeyD');
-    await expect(key(page, 'KeyA')).toHaveAccessibleName(/pressed, suppressed/);
+    await expect(key(page, 'KeyA')).toHaveAccessibleName(/pressed, blocked/);
     await expect(key(page, 'KeyD')).toHaveAccessibleName(/pressed, output active/);
     await expect(page.getByText('Horizontal: D wins')).toBeVisible();
     await page.keyboard.up('KeyD');
@@ -190,7 +191,7 @@ test.describe('test bench', () => {
     await open(page);
     await goTo(page, 'Test bench');
     await page.getByRole('button', { name: 'Start test' }).click();
-    await page.getByRole('heading', { name: 'Signal' }).click();
+    await page.getByRole('heading', { name: 'Result' }).click();
     await expect(page.getByRole('button', { name: 'Start test' })).toBeVisible();
     await page.getByRole('button', { name: 'Start test' }).click();
     await page.getByRole('button', { name: 'Stop test' }).click();
@@ -208,7 +209,7 @@ test.describe('test bench', () => {
 
     await key(page, 'KeyJ').click();
     await expect(page.getByTestId('history-count')).toHaveText('2');
-    await goTo(page, 'Bindings');
+    await goTo(page, 'Remap keys');
     await goTo(page, 'Test bench');
     await expect(page.getByTestId('history-count')).toHaveText('0');
   });
@@ -219,12 +220,12 @@ test.describe('test bench', () => {
     await key(page, 'KeyA').click({ modifiers: ['Shift'] });
     await expect(key(page, 'KeyA')).toHaveAccessibleName(/held down, output active/);
     await key(page, 'KeyD').click({ modifiers: ['Shift'] });
-    await expect(key(page, 'KeyA')).toHaveAccessibleName(/held down, suppressed/);
+    await expect(key(page, 'KeyA')).toHaveAccessibleName(/held down, blocked/);
     await key(page, 'KeyA').click();
     await expect(key(page, 'KeyA')).toHaveAccessibleName('A key, in group Horizontal');
 
     await page.getByRole('button', { name: 'Clear' }).click();
-    await page.getByLabel('Scenario').selectOption('Swap binding');
+    await page.getByLabel('Example').selectOption('Swapped keys');
     await page.getByRole('button', { name: 'Play' }).click();
     await expect(page.getByText('Uses a sample setup')).toBeVisible();
     await expect(page.getByTestId('history-count')).toHaveText('8');
@@ -319,19 +320,19 @@ test('asks for consent once before live remapping, dialog keeps focus', async ({
 
   await turnOn.click();
   await dialog.getByRole('button', { name: 'Turn on' }).click();
-  await expect(page.getByText('Remapping on, 3 bindings')).toBeVisible();
+  await expect(page.getByText('Remapping on · 3 keys')).toBeVisible();
   await page.getByRole('button', { name: 'Turn off' }).click();
   await turnOn.click();
-  await expect(page.getByText('Remapping on, 3 bindings')).toBeVisible();
+  await expect(page.getByText('Remapping on · 3 keys')).toBeVisible();
 });
 
 test('applies and removes the system-wide remap with consent', async ({ page }) => {
   await open(page, sampleConfig());
   await goTo(page, 'Remapping');
-  await page.getByRole('button', { name: 'Apply 3 bindings' }).click();
+  await page.getByRole('button', { name: 'Apply 3 remaps' }).click();
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(page.getByText('No system-wide remaps.')).toBeVisible();
-  await page.getByRole('button', { name: 'Apply 3 bindings' }).click();
+  await page.getByRole('button', { name: 'Apply 3 remaps' }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByText('Restart Windows for the latest change')).toBeVisible();
   await page.getByRole('button', { name: 'Remove from Windows' }).click();
@@ -350,7 +351,7 @@ test('switches theme, layout and motion', async ({ page }) => {
   await page.getByRole('radio', { name: 'QWERTZ' }).check();
   await page.getByRole('group', { name: 'Reduce motion' }).getByLabel('On').check();
   await expect(html).toHaveAttribute('data-motion', 'reduced');
-  await goTo(page, 'Bindings');
+  await goTo(page, 'Remap keys');
   await expect(key(page, 'KeyY')).toHaveAccessibleName('Z key');
   await expect(key(page, 'IntlBackslash')).toBeVisible();
   // The backslash key next to the L-shaped Enter must stay fully clickable.
@@ -368,13 +369,13 @@ test('makes no network requests beyond its own files', async ({ page }) => {
     if (m.type() === 'error') errors.push(m.text());
   });
   await open(page);
-  for (const v of ['Groups', 'Test bench', 'About'] as const) await goTo(page, v);
+  for (const v of ['Key groups', 'Test bench', 'About'] as const) await goTo(page, v);
   expect(foreign).toEqual([]);
   // Includes violations of the content security policy.
   expect(errors).toEqual([]);
 });
 
-test('drags one key onto another to bind it, and undoes it from the toast', async ({ page }) => {
+test('drags one key onto another to remap it, and undoes it from the toast', async ({ page }) => {
   await open(page);
   await key(page, 'KeyF').hover();
   await page.mouse.down();
@@ -493,13 +494,13 @@ test.describe('command palette', () => {
     await expect(page.getByRole('combobox', { name: 'Profile' })).toHaveValue('writing');
 
     await page.keyboard.press('Control+k');
-    await page.keyboard.type('new binding');
+    await page.keyboard.type('new remap');
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bindings');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Remap keys');
     await expect(key(page, 'Escape')).toBeFocused();
     // Coming back later must not take the focus again.
     await goTo(page, 'About');
-    await goTo(page, 'Bindings');
+    await goTo(page, 'Remap keys');
     await expect(key(page, 'Escape')).not.toBeFocused();
   });
 
@@ -535,7 +536,7 @@ test.describe('command palette', () => {
     await expect(page.getByText('Remapping off')).toBeVisible();
     await run('remapping on');
     await consent.getByRole('button', { name: 'Turn on' }).click();
-    await expect(page.getByText('Remapping on, 3 bindings')).toBeVisible();
+    await expect(page.getByText('Remapping on · 3 keys')).toBeVisible();
     await run('remapping off');
     await expect(page.getByText('Remapping off', { exact: true })).toBeVisible();
   });
@@ -578,7 +579,7 @@ test.describe('automatic layout', () => {
     await expect(page.getByRole('radio', { name: 'Auto' })).toBeChecked();
     await expect(page.getByText('Detected: German')).toBeVisible();
     await page.getByRole('radio', { name: 'AZERTY' }).check();
-    await goTo(page, 'Bindings');
+    await goTo(page, 'Remap keys');
     await expect(key(page, 'KeyA')).toHaveAccessibleName(/^Q key/);
     await expect(page.getByTestId('board-display')).toContainText('AZERTY · set by you');
   });
@@ -658,5 +659,236 @@ test.describe('motion', () => {
     await page.getByRole('button', { name: 'Delete L to Right Arrow' }).click();
     expect(await animations(page)).toBeGreaterThan(0);
     await expect(page.locator('.ghost')).toHaveCount(0);
+  });
+});
+
+test.describe('title bar', () => {
+  const calls = (page: import('@playwright/test').Page) =>
+    page.evaluate(() => window.__snapkeyMock?.frameCalls);
+
+  test('has no window controls in a browser', async ({ page }) => {
+    await open(page);
+    await expect(page.getByRole('group', { name: 'Window' })).toHaveCount(0);
+  });
+
+  test('minimizes, maximizes, restores and closes', async ({ page }) => {
+    await open(page, undefined, { frame: true });
+    await page.getByRole('button', { name: 'Minimize window' }).click();
+    await page.getByRole('button', { name: 'Maximize window' }).click();
+    await page.getByRole('button', { name: 'Restore window' }).click();
+    await expect(page.getByRole('button', { name: 'Maximize window' })).toBeVisible();
+    // With the keyboard: the controls follow the views in the tab order.
+    await page.getByRole('navigation').getByRole('button', { name: 'About' }).focus();
+    for (let i = 0; i < 3; i++) await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: 'Close window' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    expect(await calls(page)).toEqual(['minimize', 'toggleMaximize', 'toggleMaximize', 'close']);
+  });
+
+  test('is dragged by its empty areas only', async ({ page }) => {
+    await open(page, undefined, { frame: true });
+    for (const button of await page.locator('.topbar button').all()) {
+      const box = await button.boundingBox();
+      if (!box) throw new Error('no button');
+      expect(box.width).toBeGreaterThanOrEqual(32);
+      expect(box.height).toBeGreaterThanOrEqual(32);
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      // Released elsewhere, so that nothing is clicked.
+      await page.mouse.move(400, 300);
+      await page.mouse.up();
+    }
+    expect(await calls(page)).toEqual([]);
+    await page.locator('.brand').click();
+    expect(await calls(page)).toEqual(['startDragging']);
+    await page.locator('.brand').dblclick();
+    expect(await calls(page)).toEqual(['startDragging', 'startDragging', 'toggleMaximize']);
+  });
+
+  test('works while a dialog is open', async ({ page }) => {
+    await open(page, sampleConfig(), { frame: true });
+    const close = await page.getByRole('button', { name: 'Close window' }).boundingBox();
+    if (!close) throw new Error('no button');
+    await page.keyboard.press('Control+k');
+    await page.mouse.click(300, 20);
+    await page.mouse.click(close.x + 20, close.y + 20);
+    await expect(page.getByRole('dialog')).toBeVisible();
+    expect(await calls(page)).toEqual(['startDragging', 'close']);
+    // The rest of the backdrop still closes it.
+    await page.mouse.click(10, 400);
+    await expect(page.getByRole('dialog')).toBeHidden();
+  });
+});
+
+test('names what is live and where key groups apply', async ({ page }) => {
+  await open(page, sampleConfig());
+  const tag = page.locator('.head').getByText('Live only in apps you allow');
+  await expect(tag).toHaveCount(0);
+  await expect(page.getByRole('main')).toContainText('Not live.');
+  await goTo(page, 'Key groups');
+  await expect(tag).toBeVisible();
+  await page.getByRole('button', { name: 'Try in Test bench' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Test bench');
+  await expect(tag).toBeVisible();
+  await goTo(page, 'Remap keys');
+  await page.getByRole('button', { name: 'Go live' }).click();
+  const applied = page.locator('.applied');
+  await expect(applied.locator('.pair-list').getByRole('listitem')).toHaveCount(3);
+  await expect(applied).toContainText('1 remap is switched off');
+  await expect(applied).toContainText('Key groups: live only in the apps you allow in App rules');
+});
+
+test.describe('app rules', () => {
+  const rules = (page: import('@playwright/test').Page) =>
+    page.getByRole('list', { name: 'App rules' }).getByRole('listitem');
+
+  test('adds a profile rule, toggles live groups and switches to block', async ({ page }) => {
+    await open(page);
+    await goTo(page, 'App rules');
+    await expect(page.getByText('Apps with no rule use your active profile')).toBeVisible();
+
+    await page.getByLabel('Program file name').fill('game.exe');
+    await page.getByRole('button', { name: 'Add rule' }).click();
+    await expect(rules(page)).toHaveCount(1);
+    const row = rules(page).first();
+    await expect(row).toContainText('game.exe');
+
+    const groups = row.getByRole('switch', { name: 'Apply key groups live' });
+    await expect(groups).toHaveAttribute('aria-checked', 'false');
+    await groups.click();
+    await expect(groups).toHaveAttribute('aria-checked', 'true');
+    await expect
+      .poll(() => page.evaluate(() => window.__snapkeyMock?.saved.appRules[0]))
+      .toMatchObject({ exe: 'game.exe', action: 'profile', applyGroups: true, enabled: true });
+
+    await row.getByRole('radio', { name: 'Block' }).check();
+    await expect(row.getByRole('switch', { name: 'Apply key groups live' })).toHaveCount(0);
+    await expect
+      .poll(() => page.evaluate(() => window.__snapkeyMock?.saved.appRules[0]?.action))
+      .toBe('block');
+    await expect
+      .poll(() => page.evaluate(() => window.__snapkeyMock?.saved.appRules[0]?.profileId))
+      .toBeUndefined();
+  });
+
+  test('validates the exe and shows a non-blocking, dismissible advisory', async ({ page }) => {
+    await open(page);
+    await goTo(page, 'App rules');
+    const field = page.getByLabel('Program file name');
+    const add = page.getByRole('button', { name: 'Add rule' });
+
+    await field.fill('C:/game.exe');
+    await expect(page.getByRole('alert')).toContainText('lowercase name like game.exe');
+    await expect(add).toBeDisabled();
+
+    await field.fill('cs2.exe');
+    await expect(add).toBeEnabled();
+    // The advisory never blocks creating or enabling the rule.
+    await expect(page.getByText('Counter-Strike 2 prohibits input assistance')).toBeVisible();
+    await add.click();
+    await expect(rules(page)).toHaveCount(1);
+    await expect(
+      rules(page)
+        .first()
+        .getByRole('switch', { name: /the rule for cs2\.exe/ }),
+    ).toHaveAttribute('aria-checked', 'true');
+
+    const note = page.getByText('Counter-Strike 2 prohibits input assistance');
+    await expect(note).toBeVisible();
+    await page.getByRole('button', { name: 'Dismiss this note' }).click();
+    await expect(note).toHaveCount(0);
+    // The rule itself is untouched.
+    await expect(rules(page)).toHaveCount(1);
+  });
+
+  test('removes a profile’s rules when the profile is deleted, and undoes it', async ({ page }) => {
+    await open(page, sampleConfig());
+    await goTo(page, 'App rules');
+    await expect(rules(page)).toHaveCount(3);
+
+    await goTo(page, 'Profiles');
+    await page.getByRole('button', { name: 'Delete Left hand only', exact: true }).click();
+    await expect(page.getByRole('dialog')).toContainText('1 app rule');
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete profile' }).click();
+
+    await goTo(page, 'App rules');
+    await expect(rules(page)).toHaveCount(2);
+    await expect(page.getByRole('list', { name: 'App rules' })).not.toContainText('game.exe');
+
+    await page.keyboard.press('Control+z');
+    await expect(rules(page)).toHaveCount(3);
+    await expect(page.getByRole('list', { name: 'App rules' })).toContainText('game.exe');
+  });
+
+  test('surfaces the foreground app and follows auto-switching', async ({ page }) => {
+    await open(page, sampleConfig());
+    await goTo(page, 'App rules');
+    await expect(page.locator('.front-app')).toHaveCount(0);
+
+    await page.evaluate(() => window.__snapkeyMock?.emit({ state: 'running' }));
+    await expect(page.locator('.front-app')).toBeVisible();
+
+    await page.evaluate(() => window.__snapkeyMock?.setForeground('game.exe'));
+    const front = page.locator('.front-app');
+    await expect(front).toContainText('game.exe');
+    await expect(front).toContainText('key groups live');
+
+    await page.evaluate(() => window.__snapkeyMock?.setForeground('cs2.exe'));
+    await expect(front).toContainText('blocked');
+  });
+});
+
+test('hides the steps and brings them back', async ({ page }) => {
+  await open(page);
+  const steps = page.getByRole('list', { name: 'How to use this view' });
+  const help = page.getByRole('button', { name: 'Help' });
+  await expect(steps.getByRole('listitem')).toHaveCount(3);
+  await help.click();
+  await expect(steps).toBeHidden();
+  await expect(help).toHaveAttribute('aria-expanded', 'false');
+  await goTo(page, 'Test bench');
+  await expect(steps).toBeHidden();
+  await help.click();
+  await expect(steps).toBeVisible();
+});
+
+test.describe('welcome', () => {
+  const welcome = { name: 'How SnapKey works' };
+
+  test('introduces a new configuration once and leads to the first remap', async ({ page }) => {
+    await open(page, undefined, { hash: '' });
+    const dialog = page.getByRole('dialog', welcome);
+    await expect(dialog).toContainText('Key groups always run in the Test bench');
+    await expect(dialog.getByRole('button', { name: 'Remap a key' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(dialog).toBeHidden();
+    await expect(key(page, 'Escape')).toBeFocused();
+  });
+
+  test('stays away from a known configuration, a later window and a damaged file', async ({
+    page,
+  }) => {
+    await open(page, sampleConfig(), { hash: '' });
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.goto('about:blank');
+    await open(page, undefined, { hash: '#bindings' });
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.goto('about:blank');
+    const migration = { fromVersion: 'unknown', notes: [], dropped: [] };
+    await open(page, undefined, { hash: '', migration });
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('greets after a conversion and opens from the palette', async ({ page }) => {
+    const migration = { fromVersion: '3.0.0', notes: [], dropped: [] };
+    await open(page, sampleConfig(), { hash: '', migration });
+    const dialog = page.getByRole('dialog', welcome);
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await page.keyboard.press('Control+k');
+    await page.keyboard.type('snap tap');
+    await page.keyboard.press('Enter');
+    await expect(dialog).toBeVisible();
   });
 });

@@ -16,6 +16,11 @@ fn sample() -> Value {
         { "id": "1", "from": "KeyA", "to": "KeyB", "enabled": true },
         { "id": "2", "from": "KeyB", "to": "KeyA", "enabled": false },
     ]);
+    value["appRules"] = json!([
+        { "id": "1", "exe": "a.exe", "action": "profile", "profileId": "default",
+          "applyGroups": true, "enabled": true },
+        { "id": "2", "exe": "b.exe", "action": "block", "applyGroups": false, "enabled": true },
+    ]);
     value
 }
 
@@ -75,6 +80,14 @@ fn schema_and_code_agree_on_edited_values() {
             })
             .collect()
     };
+    let app_rules = |n: usize| -> Value {
+        (0..n)
+            .map(|i| {
+                json!({ "id": i.to_string(), "exe": format!("{i}.exe"), "action": "block",
+                        "applyGroups": false, "enabled": true })
+            })
+            .collect()
+    };
     let nine: Vec<_> = keys::KEYS[..9].iter().map(|k| k.code).collect();
 
     let cases = [
@@ -124,6 +137,33 @@ fn schema_and_code_agree_on_edited_values() {
         ("/profiles/0/groups/0/color", json!(6), false),
         ("/profiles/0/groups/0/color", json!(-1), false),
         ("/profiles/0/groups/0/color", json!(1.5), false),
+        ("/appRules", app_rules(0), true),
+        ("/appRules", app_rules(64), true),
+        ("/appRules", app_rules(65), false),
+        ("/appRules", json!(null), false),
+        ("/appRules/0/id", json!(""), false),
+        ("/appRules/0/id", long(65), false),
+        ("/appRules/0/exe", json!("cs2.exe"), true),
+        ("/appRules/0/exe", json!("my game-1.0.exe"), true),
+        ("/appRules/0/exe", json!("x.exe".repeat(12)), true),
+        ("/appRules/0/exe", json!("x.exe".repeat(13)), false),
+        ("/appRules/0/exe", json!(""), false),
+        ("/appRules/0/exe", json!(".exe"), false),
+        ("/appRules/0/exe", json!("Game.exe"), false),
+        ("/appRules/0/exe", json!("game"), false),
+        ("/appRules/0/exe", json!("a\\game.exe"), false),
+        ("/appRules/0/exe", json!("a/game.exe"), false),
+        ("/appRules/0/exe", json!("c:game.exe"), false),
+        ("/appRules/0/exe", json!(" game.exe"), false),
+        ("/appRules/0/exe", json!("a\nb.exe"), false),
+        ("/appRules/0/action", json!("block"), false),
+        ("/appRules/1/action", json!("profile"), false),
+        ("/appRules/0/action", json!("Block"), false),
+        ("/appRules/0/profileId", json!(null), false),
+        ("/appRules/0/profileId", json!("A"), false),
+        ("/appRules/0/applyGroups", json!(false), true),
+        ("/appRules/0/applyGroups", json!(1), false),
+        ("/appRules/0/enabled", json!("yes"), false),
     ];
     for (path, new, expected) in cases {
         let mut value = sample();
@@ -139,12 +179,13 @@ fn schema_and_code_agree_on_edited_values() {
         let mut value = sample();
         value["activeProfileId"] = id.into();
         value["profiles"][0]["id"] = id.into();
+        value["appRules"][0]["profileId"] = id.into();
         assert_eq!(validator.is_valid(&value), accepted(&value), "{id:?}");
     }
 }
 
 #[test]
-fn every_field_is_required_and_no_other_is_allowed() {
+fn every_field_but_app_rules_is_required_and_no_other_is_allowed() {
     let validator = jsonschema::validator_for(&schema()).unwrap();
     for path in [
         "",
@@ -152,6 +193,8 @@ fn every_field_is_required_and_no_other_is_allowed() {
         "/profiles/0",
         "/profiles/0/bindings/0",
         "/profiles/0/groups/0",
+        "/appRules/0",
+        "/appRules/1",
     ] {
         let mut extended = sample();
         extended.pointer_mut(path).unwrap()["extra"] = json!(1);
@@ -162,8 +205,9 @@ fn every_field_is_required_and_no_other_is_allowed() {
             let mut value = sample();
             let object = value.pointer_mut(path).unwrap().as_object_mut().unwrap();
             object.remove(field);
-            assert!(!validator.is_valid(&value), "schema: {path}/{field}");
-            assert!(!accepted(&value), "code: {path}/{field}");
+            let optional = field == "appRules";
+            assert_eq!(validator.is_valid(&value), optional, "{path}/{field}");
+            assert_eq!(accepted(&value), optional, "{path}/{field}");
         }
     }
 }
@@ -177,6 +221,10 @@ fn cross_item_rules_are_left_to_the_code() {
         ("/profiles/0/bindings/0/to", json!("KeyA")),
         ("/profiles/0/bindings/1/id", json!("1")),
         ("/profiles/0/groups/1/keys", json!(["KeyA", "KeyS"])),
+        ("/appRules/0/profileId", json!("other")),
+        ("/appRules/1/id", json!("1")),
+        ("/appRules/1/exe", json!("a.exe")),
+        ("/appRules/0/exe", json!("\u{c9}.exe")),
     ] {
         let mut value = sample();
         *value.pointer_mut(path).unwrap() = new;

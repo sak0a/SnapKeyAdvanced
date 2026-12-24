@@ -20,8 +20,8 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     id: 'swap',
-    name: 'Swap binding',
-    description: 'Press two keys that are mapped to each other.',
+    name: 'Swapped keys',
+    description: 'Press two keys that act as each other.',
   },
 ];
 

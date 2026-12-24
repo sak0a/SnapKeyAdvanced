@@ -1,9 +1,10 @@
 //! Platform layer of SnapKey Advanced.
 //!
-//! Two independent, one-to-one remapping mechanisms are exposed:
+//! Two independent mechanisms are exposed:
 //!
 //! * [`RemapEngine`]: a session remap that works while the app runs. On Windows it uses a
-//!   `WH_KEYBOARD_LL` hook and `SendInput`.
+//!   `WH_KEYBOARD_LL` hook and `SendInput`, and follows the application in the foreground to
+//!   honor app rules. Key groups are applied only where a rule allows them.
 //! * [`write_system_remap`] and friends: the documented `Scancode Map` registry value, which
 //!   Windows applies itself. It adds no latency but needs elevation and a restart.
 //!
@@ -37,7 +38,7 @@ mod imp;
 #[path = "unsupported.rs"]
 mod imp;
 
-pub use engine::{Capabilities, EngineOptions, EngineSnapshot, RemapEngine};
+pub use engine::{Capabilities, EngineOptions, EngineSnapshot, ForegroundChange, RemapEngine};
 pub use error::PlatformError;
 pub use scancode_map::{decode_scancode_map, encode_scancode_map, ScancodeMapError};
 

@@ -5,6 +5,8 @@ import { LIMITS, type ValidationError } from '../domain/types';
 interface ButtonProps extends ComponentProps<'button'> {
   variant?: 'default' | 'primary' | 'danger' | 'ghost';
   icon?: LucideIcon;
+  /** Gets the focus when the dialog around it opens. */
+  'data-first'?: boolean;
 }
 
 export function Button({ variant = 'default', icon: Icon, children, ...rest }: ButtonProps) {
@@ -217,6 +219,11 @@ export function NameField({
     </div>
   );
 }
+
+/** A quiet label, for facts that must stay in sight. */
+export const Tag = ({ children }: { children: ReactNode }) => (
+  <span className="tag">{children}</span>
+);
 
 /** Empty state: what goes here and the one thing to do about it. */
 export function Empty(p: { title: string; children: ReactNode; action?: ReactNode }) {

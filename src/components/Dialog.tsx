@@ -8,7 +8,9 @@ import {
   type ReactNode,
 } from 'react';
 import { useExit } from '../motion/motion';
+import { useApp } from '../state/store';
 import { Button, IconButton } from './ui';
+import { controlAt, dragWindow, inStrip } from './WindowControls';
 
 const FOCUSABLE =
   'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]';
@@ -26,6 +28,7 @@ interface ModalProps {
 /** Native `<dialog>`: inert background, Escape, focus return. */
 export function Modal({ className, onClose, light, label, labelledBy, children }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null);
+  const frame = useApp((s) => s.backend.window);
   useExit(ref, 'scale(0.97)');
 
   useLayoutEffect(() => {
@@ -33,6 +36,8 @@ export function Modal({ className, onClose, light, label, labelledBy, children }
     const dialog = ref.current;
     if (!dialog) return;
     dialog.showModal();
+    // React's autoFocus runs while the dialog is still closed.
+    dialog.querySelector<HTMLElement>('[data-first]')?.focus();
     return () => {
       dialog.close();
       if (opener?.isConnected && opener !== document.body) opener.focus();
@@ -57,8 +62,15 @@ export function Modal({ className, onClose, light, label, labelledBy, children }
       aria-label={label}
       aria-labelledby={labelledBy}
       onKeyDown={onKeyDown}
-      onPointerDown={(e: MouseEvent) => {
-        if (light && e.target === ref.current) onClose();
+      onMouseDown={(e: MouseEvent) => {
+        if (e.target !== ref.current) return;
+        // The backdrop covers the title bar, which still has to work.
+        if (frame && inStrip(e)) {
+          if (!controlAt(e)) dragWindow(e, frame);
+        } else if (light) onClose();
+      }}
+      onClick={(e) => {
+        if (e.target === ref.current) controlAt(e)?.click();
       }}
       onCancel={(e) => {
         e.preventDefault();
@@ -75,13 +87,13 @@ interface DialogProps {
   onClose: () => void;
   children: ReactNode;
   footer: ReactNode;
-  wide?: boolean;
+  size?: 'wide' | 'welcome';
 }
 
-export function Dialog({ title, onClose, children, footer, wide }: DialogProps) {
+export function Dialog({ title, onClose, children, footer, size }: DialogProps) {
   const titleId = useId();
   return (
-    <Modal className={wide ? 'dialog wide' : 'dialog'} labelledBy={titleId} onClose={onClose}>
+    <Modal className={`dialog ${size ?? ''}`} labelledBy={titleId} onClose={onClose}>
       <header>
         <h2 id={titleId}>{title}</h2>
         <IconButton icon={X} label="Close" onClick={onClose} />
@@ -108,7 +120,7 @@ export function ConfirmDialog(p: ConfirmProps) {
       onClose={p.onClose}
       footer={
         <>
-          <Button onClick={p.onClose} autoFocus>
+          <Button onClick={p.onClose} data-first>
             Cancel
           </Button>
           <Button

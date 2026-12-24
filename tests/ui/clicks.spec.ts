@@ -12,7 +12,7 @@ for (const [seed, width, height] of [
   test(`every human-like click counts (seed ${seed}, ${width}x${height})`, async ({ page }) => {
     test.setTimeout(240_000);
     await page.setViewportSize({ width, height });
-    await open(page, sampleConfig(), { detected: GERMAN });
+    await open(page, sampleConfig(), { detected: GERMAN, frame: true });
     const human = new Human(page, seed);
     await clickTour(human, 4).finally(() => console.log(human.report()));
     expect(human.misses).toEqual([]);

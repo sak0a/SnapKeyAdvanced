@@ -8,11 +8,13 @@
 | All offline Rust tests | `cargo test --workspace` | Windows | No |
 | Frontend unit tests | `pnpm test` | Windows | No |
 | UI tests with the mock backend | `pnpm test:ui` | Windows | No |
-| Native tests | `cargo test -p snapkey-platform -- --ignored` | **Never** | **Yes** |
+| Native tests | `cargo test -p snapkey-platform --features native-tests --test native` | **Never** | **Yes** |
 | Manual checklist (below) | installed build | Never | Yes |
 
 The simulator tests check group resolution on synthetic events. UI tests run in a plain browser
-against the mock backend, so they say nothing about the hook, tray, dialogs or installer.
+against the mock backend, so they say nothing about the hook, tray, dialogs or installer. Key
+groups always run in the test bench and simulator; on live input they apply only in the apps a
+user allows with an App rule.
 
 Before the first UI test run: `pnpm exec playwright install chromium`.
 
@@ -44,7 +46,21 @@ Record the commit, Windows version, display scaling and physical keyboard layout
 - [ ] Start requires an explicit action; a simple remap and a two-key swap work in Notepad.
 - [ ] Saving while running applies the new bindings; no key stays stuck.
 - [ ] Stop and Quit restore normal input, also when a remapped key is held at that moment.
-- [ ] Groups have no effect on live input.
+- [ ] With no app rule in front, live input gets one-to-one remaps only; key groups do not resolve.
+
+### App rules and foreground switching
+
+- [ ] Adding a rule by exe (e.g. `notepad.exe`) with action Block stops all remapping while that
+      app is in front; other apps are unaffected.
+- [ ] A rule with action Run profile applies that profile's remaps in the named app.
+- [ ] With "Apply key groups live" on, opposing-key resolution works in that app and nowhere else;
+      with it off, only one-to-one remaps apply there.
+- [ ] Switching between apps updates the "Front app" line (App rules and Remapping views) and the
+      active-remap count, releasing held mapped keys on each switch.
+- [ ] A disabled rule has no effect; deleting a profile removes or disables rules that referenced it.
+- [ ] The advisory note for a listed exe (e.g. `cs2.exe`) is informational only, does not block
+      creating or enabling the rule, and can be dismissed.
+- [ ] Nothing claims the tool is undetectable or ban-safe; injected input keeps its injected flag.
 
 ### System-wide remap
 
@@ -75,7 +91,7 @@ Narrator (Win+Ctrl+Enter):
 
 Back up your config folder first.
 
-- [ ] First run creates the default profile with the two example groups and no bindings.
+- [ ] First run creates the default profile with the two example groups, no bindings and no app rules.
 - [ ] Import `legacy/config.json` with QWERTY, then an AZERTY example with AZERTY (VK 81 `Q`
       becomes physical `KeyA`).
 - [ ] The report lists the dropped delay settings and `use_keyboard`; the source file is unchanged.

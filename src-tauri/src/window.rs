@@ -8,13 +8,16 @@ use tauri::webview::{NewWindowResponse, PageLoadEvent};
 use tauri::{AppHandle, Emitter, Manager, Url, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 
-use crate::app::lock;
+use crate::app::{lock, AppState};
 
 pub const LABEL: &str = "main";
 
 /// Asks an open window to show a view; the payload is its id. A new window gets the view as
 /// the URL fragment instead, since it cannot listen yet.
 const NAVIGATE_EVENT: &str = "app://navigate";
+
+/// The view a window shows unless asked for another one.
+const START_VIEW: &str = "bindings";
 
 /// The UI saves edits with a short delay. A closing window stays alive, hidden, this long.
 const FLUSH_TIME: Duration = Duration::from_millis(500);
@@ -50,15 +53,23 @@ pub fn open(app: &AppHandle, view: Option<&'static str>) {
 }
 
 fn create(app: &AppHandle, view: Option<&str>) -> tauri::Result<()> {
-    let url = match view {
-        Some(view) => format!("index.html#{view}"),
-        None => "index.html".into(),
+    // Without a fragment the UI may introduce itself, so only the first window after the
+    // config was created comes without one.
+    let first_run = view.is_none() && lock(&app.state::<AppState>().store).take_created();
+    let url = if first_run {
+        "index.html".into()
+    } else {
+        format!("index.html#{}", view.unwrap_or(START_VIEW))
     };
     WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App(url.into()))
         .title("SnapKey Advanced")
         .inner_size(1040.0, 680.0)
         .min_inner_size(820.0, 560.0)
         .center()
+        // The UI draws its own title bar. The shadow also brings rounded corners and the
+        // invisible borders for resizing.
+        .decorations(false)
+        .shadow(true)
         // Shown once loaded, so that it does not flash white.
         .visible(false)
         .on_page_load(|window, payload| {

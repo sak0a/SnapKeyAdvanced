@@ -25,6 +25,7 @@ export function GroupsView() {
   const config = useApp((s) => s.config);
   const mutate = useApp((s) => s.mutate);
   const announce = useApp((s) => s.announce);
+  const setView = useApp((s) => s.setView);
   const layout = useLayout();
   const list = useListMotion<HTMLUListElement>();
   const profile = activeProfile(config);
@@ -125,7 +126,7 @@ export function GroupsView() {
           <section
             key={group.id}
             className="form"
-            aria-label={draft ? 'New group' : `Group ${group.name}`}
+            aria-label={draft ? 'New group' : `Key group ${group.name}`}
           >
             <NameField
               key={group.id}
@@ -157,7 +158,7 @@ export function GroupsView() {
               <span className="field-label">Winner</span>
               <div>
                 <Segmented<Resolution>
-                  legend="Resolution when several keys are held"
+                  legend="Which key wins when several are held"
                   value={group.resolution}
                   options={(Object.keys(RESOLUTIONS) as Resolution[]).map((value) => ({
                     value,
@@ -197,12 +198,12 @@ export function GroupsView() {
             </div>
           </section>
         ) : (
-          <Empty title="No groups in this profile">
-            Group opposing keys, such as left and right, to see in the test bench which one wins.
+          <Empty title="No key groups in this profile">
+            Click New group, then choose keys that oppose each other, such as A and D.
           </Empty>
         )}
 
-        <section className="groups-side" aria-label="Groups">
+        <section className="list-side" aria-label="Key groups">
           <div className="groups-tools">
             {draft ? (
               <>
@@ -243,13 +244,10 @@ export function GroupsView() {
                 {error}
               </p>
             ) : (
-              <p className="hint">
-                <strong>Simulator only.</strong> Groups run in the Test bench and are never applied
-                to live input.
-              </p>
+              saved && <Button onClick={() => setView('test')}>Try in Test bench</Button>
             )}
           </div>
-          <ul ref={list} className="rows select-list" aria-label="Groups">
+          <ul ref={list} className="rows select-list" aria-label="Key groups">
             {profile.groups.map((g, i) => (
               <li key={g.id} data-flip={g.id}>
                 <button

@@ -44,6 +44,7 @@ pub fn run() {
             commands::engine_status,
             commands::engine_start,
             commands::engine_stop,
+            commands::list_prohibition_advisories,
             commands::system_remap_status,
             commands::system_remap_apply,
             commands::system_remap_clear,
@@ -98,11 +99,26 @@ fn setup(app: &AppHandle) -> tauri::Result<()> {
     });
     app.manage(WindowGate::default());
     app.manage(tray::create(app)?);
+    watch_foreground(app);
     publish(app);
     if !hidden {
         window::open(app, None);
     }
     Ok(())
+}
+
+/// Subscribes once to the engine's foreground-application changes and republishes the status on
+/// each one, so the UI sees auto-switching between app rules while the engine runs. The
+/// subscription survives engine restarts; the thread ends when the engine is dropped at exit.
+fn watch_foreground(app: &AppHandle) {
+    let receiver = lock(&app.state::<AppState>().engine).foreground_changes();
+    let app = app.clone();
+    std::thread::spawn(move || {
+        // `publish` coalesces: a change that leaves the status identical emits nothing.
+        while receiver.recv().is_ok() {
+            publish(&app);
+        }
+    });
 }
 
 fn closes_to_tray(app: &AppHandle) -> bool {

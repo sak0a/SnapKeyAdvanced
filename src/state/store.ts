@@ -7,11 +7,21 @@ import type {
   DetectedLayout,
   EngineStatus,
   MigrationReport,
+  ProhibitionAdvisory,
   ValidationError,
 } from '../domain/types';
 import { validateConfig } from '../domain/validation';
 
-const VIEW_IDS = ['bindings', 'groups', 'test', 'profiles', 'engine', 'settings', 'about'] as const;
+const VIEW_IDS = [
+  'bindings',
+  'groups',
+  'test',
+  'profiles',
+  'app-rules',
+  'engine',
+  'settings',
+  'about',
+] as const;
 export type ViewId = (typeof VIEW_IDS)[number];
 
 const isViewId = (id: string): id is ViewId => (VIEW_IDS as readonly string[]).includes(id);
@@ -32,6 +42,12 @@ interface HistoryEntry {
   label: string;
 }
 
+/** Just created from the defaults or converted from version 3, but not reset after damage. */
+function isNew(config: Config, migration: MigrationReport | null): boolean {
+  if (migration) return migration.fromVersion !== 'unknown';
+  return config.profiles.length === 1 && config.profiles[0]?.bindings.length === 0;
+}
+
 export type MutateResult = { ok: true } | { ok: false; errors: ValidationError[] };
 
 export interface AppState {
@@ -44,6 +60,8 @@ export interface AppState {
   saveState: 'saved' | 'pending' | 'error';
   appInfo: AppInfo | null;
   engine: EngineStatus | null;
+  /** Display-only publisher advisories from the shell. */
+  advisories: ProhibitionAdvisory[];
   engineBusy: boolean;
   /** The user confirmed the engine consent dialog in this app session. Never persisted. */
   engineConsent: boolean;
@@ -56,18 +74,25 @@ export interface AppState {
   askingConsent: boolean;
   /** Bumped to start a fresh binding from anywhere in the app. */
   composeN: number;
+  /** "How SnapKey works" is open. */
+  welcomeOpen: boolean;
+  /** The steps under the title are shown. One switch for all views, kept while the window is open. */
+  stepsOpen: boolean;
   toast: Toast | null;
   /** Last status message, announced by screen readers. */
   message: { text: string; n: number };
   /** An error that needs attention; shown as a dismissible banner. */
   problem: string | null;
 
-  init(): Promise<void>;
+  /** `introduce`: this may be the first run, so explain the app if the config is new too. */
+  init(introduce?: boolean): Promise<void>;
   setView(view: ViewId): void;
   /** View request from the shell (tray, start link). Unknown ids are ignored. */
   navigate(view: string): void;
   detectLayout(): Promise<void>;
   setPaletteOpen(open: boolean): void;
+  setWelcomeOpen(open: boolean): void;
+  setStepsOpen(open: boolean): void;
   newBinding(): void;
   /** True once after `newBinding`, for the view that has to act on it. */
   takeNewBinding(): boolean;
@@ -177,6 +202,7 @@ export function createAppStore(backend: Backend): AppStore {
       saveState: 'saved',
       appInfo: null,
       engine: null,
+      advisories: [],
       engineBusy: false,
       engineConsent: false,
       migration: null,
@@ -185,18 +211,21 @@ export function createAppStore(backend: Backend): AppStore {
       paletteOpen: false,
       askingConsent: false,
       composeN: 0,
+      welcomeOpen: false,
+      stepsOpen: true,
       toast: null,
       message: { text: '', n: 0 },
       problem: null,
 
-      async init() {
+      async init(introduce = false) {
         set({ phase: 'loading', loadError: null });
         try {
-          const [{ config, migration }, appInfo, engine, detected] = await Promise.all([
+          const [{ config, migration }, appInfo, engine, detected, advisories] = await Promise.all([
             backend.loadConfig(),
             backend.getAppInfo(),
             backend.engineStatus(),
             detect(),
+            backend.listProhibitionAdvisories().catch(() => []),
           ]);
           unlisten.forEach((stop) => stop());
           const stopNavigate = await backend.onNavigate((view) => get().navigate(view));
@@ -209,7 +238,16 @@ export function createAppStore(backend: Backend): AppStore {
             else notify('Remapping stopped because of an error');
           });
           unlisten = [stopNavigate, stopStatus];
-          set({ config, migration, appInfo, engine, detected, phase: 'ready' });
+          set({
+            config,
+            migration,
+            appInfo,
+            engine,
+            detected,
+            advisories,
+            phase: 'ready',
+            welcomeOpen: introduce && isNew(config, migration),
+          });
         } catch (e) {
           set({ phase: 'failed', loadError: errorMessage(e) });
         }
@@ -228,6 +266,8 @@ export function createAppStore(backend: Backend): AppStore {
           notify(`Keyboard layout: ${detected.name}`);
       },
       setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
+      setWelcomeOpen: (welcomeOpen) => set({ welcomeOpen }),
+      setStepsOpen: (stepsOpen) => set({ stepsOpen }),
       newBinding() {
         composePending = true;
         set((s) => ({ view: 'bindings', composeN: s.composeN + 1 }));

@@ -4,8 +4,9 @@ use serde::de::DeserializeOwned;
 use serde::{Serialize, Serializer};
 use serde_json::Value;
 use snapkey_core::{
-    to_pretty_json, Config, ErrorCode, ImportResult, Layout, LayoutSetting, MigrationReport,
-    SimulationResult, ValidationError,
+    list_prohibition_advisories as core_advisories, to_pretty_json, Config, ErrorCode,
+    ImportResult, Layout, LayoutSetting, MigrationReport, ProhibitionAdvisory, SimulationResult,
+    ValidationError,
 };
 use snapkey_platform::RemapEngine;
 use tauri::{AppHandle, Manager, State, WebviewWindow};
@@ -35,6 +36,8 @@ struct AppCapabilities {
     session_remap: bool,
     system_remap: bool,
     tray: bool,
+    /// Per-application rules and live key groups work here (i.e. the session engine does).
+    app_rules: bool,
 }
 
 #[derive(Serialize)]
@@ -111,8 +114,16 @@ pub fn get_app_info(app: AppHandle, state: State<'_, AppState>) -> AppInfo {
             session_remap: capabilities.session_remap,
             system_remap: capabilities.system_remap,
             tray: true,
+            // App rules follow the foreground application, which needs the session engine.
+            app_rules: capabilities.session_remap,
         },
     }
+}
+
+/// The display-only publisher advisories from the core. They block nothing.
+#[tauri::command(async)]
+pub fn list_prohibition_advisories() -> Vec<ProhibitionAdvisory> {
+    core_advisories().to_vec()
 }
 
 #[tauri::command(async)]

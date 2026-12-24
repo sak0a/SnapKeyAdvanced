@@ -8,11 +8,16 @@ mod support;
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use std::time::Duration;
+
+use snapkey_core::{AppliedKind, AppliedPlan, EnginePlan, PlanEntry, Resolution};
 use snapkey_platform::{EngineOptions, PlatformError, RemapEngine};
-use support::{inject, inject_with, is_down, ObserverHook, Seen, F13, F14, F15};
+use support::{inject, inject_with, is_down, profile_entry, ObserverHook, Seen, F13, F14, F15};
+use windows_sys::Win32::UI::Accessibility::NotifyWinEvent;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     VK_F13, VK_F14, VK_F15, VK_NUMLOCK, VK_PAUSE, VK_RSHIFT,
 };
+use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, EVENT_SYSTEM_FOREGROUND};
 
 /// The keyboard is global, so tests take turns.
 fn serial() -> MutexGuard<'static, ()> {
@@ -187,4 +192,193 @@ fn windows_reports_special_keys_as_expected() {
             (scan, extended, reported)
         );
     }
+}
+
+const GAME: &str = "game.test.exe";
+const BLOCKED: &str = "blocked.test.exe";
+
+/// Remaps F15 to F14 by default, applies a group over F13 and F14 in [`GAME`], and blocks
+/// [`BLOCKED`].
+fn plan(resolution: Resolution) -> EnginePlan {
+    EnginePlan {
+        default: profile_entry(AppliedKind::Default, &[(F15, F14)], None),
+        apps: [
+            (
+                GAME.into(),
+                profile_entry(AppliedKind::Profile, &[], Some((&[F13, F14], resolution))),
+            ),
+            (
+                BLOCKED.into(),
+                PlanEntry {
+                    applied: AppliedPlan {
+                        kind: AppliedKind::Blocked,
+                        ..AppliedPlan::default()
+                    },
+                    profile: None,
+                },
+            ),
+        ]
+        .into(),
+    }
+}
+
+fn started_in(exe: &str, plan: &EnginePlan) -> RemapEngine {
+    let mut engine = RemapEngine::new();
+    engine.start_plan(plan, EngineOptions::default()).unwrap();
+    engine.set_test_foreground(Some(exe)).unwrap();
+    engine
+}
+
+fn all_up() -> bool {
+    [VK_F13, VK_F14, VK_F15].iter().all(|vk| !is_down(*vk))
+}
+
+#[test]
+fn groups_resolve_live_input() {
+    let _serial = serial();
+    const DOWN: bool = false;
+    const UP: bool = true;
+    // F13 and F14 down, one repeat of each, F14 up, F13 up.
+    let input = [
+        (F13, DOWN),
+        (F14, DOWN),
+        (F13, DOWN),
+        (F14, DOWN),
+        (F14, UP),
+        (F13, UP),
+    ];
+    for (resolution, expected, changed) in [
+        (
+            Resolution::LastInput,
+            &[
+                (F13, DOWN),
+                (F13, UP),
+                (F14, DOWN),
+                (F14, DOWN),
+                (F14, UP),
+                (F13, DOWN),
+                (F13, UP),
+            ][..],
+            3,
+        ),
+        (
+            Resolution::FirstInput,
+            &[(F13, DOWN), (F13, DOWN), (F13, UP)],
+            3,
+        ),
+        (
+            Resolution::Neutral,
+            &[(F13, DOWN), (F13, UP), (F13, DOWN), (F13, UP)],
+            4,
+        ),
+    ] {
+        let observer = ObserverHook::install(false);
+        let engine = started_in(GAME, &plan(resolution));
+        for (scan, up) in input {
+            inject(scan, up);
+        }
+        assert_eq!(observer.drain_keys(), expected, "{resolution:?}");
+        assert!(all_up());
+        let status = engine.status();
+        // The other events were passed through, not injected again.
+        assert_eq!(status.events_remapped, changed, "{resolution:?}");
+        assert_eq!(status.last_error, None);
+        assert!(status.applied.unwrap().groups_live);
+    }
+}
+
+#[test]
+fn update_stop_and_app_switch_release_group_keys() {
+    let _serial = serial();
+    let observer = ObserverHook::install(false);
+    let plan = plan(Resolution::LastInput);
+    for how in ["update", "stop", "default", "blocked"] {
+        let mut engine = started_in(GAME, &plan);
+        inject(F13, false);
+        inject(F14, false);
+        assert_eq!(
+            observer.drain_keys(),
+            [(F13, false), (F13, true), (F14, false)]
+        );
+        match how {
+            "update" => engine.update_plan(&plan).unwrap(),
+            "stop" => engine.stop(),
+            "default" => engine.set_test_foreground(None).unwrap(),
+            _ => engine.set_test_foreground(Some(BLOCKED)).unwrap(),
+        }
+        assert_eq!(observer.drain_keys(), [(F14, true)], "{how}");
+        assert!(all_up(), "{how}");
+        inject(F13, true);
+        inject(F14, true);
+        assert_eq!(observer.drain_keys(), [(F13, true), (F14, true)], "{how}");
+    }
+}
+
+#[test]
+fn blocked_applications_get_every_key_untouched() {
+    let _serial = serial();
+    let observer = ObserverHook::install(true);
+    let engine = started_in(BLOCKED, &plan(Resolution::LastInput));
+    let seen = engine.status().events_seen;
+    let input = [
+        (F15, false),
+        (F13, false),
+        (F14, false),
+        (F13, true),
+        (F14, true),
+        (F15, true),
+    ];
+    for (scan, up) in input {
+        inject(scan, up);
+    }
+    assert_eq!(observer.drain_keys(), input);
+    let status = engine.status();
+    assert_eq!((status.events_seen, status.events_remapped), (seen, 0));
+    assert_eq!(status.active_bindings, 0);
+    assert_eq!(status.foreground_exe.as_deref(), Some(BLOCKED));
+    assert_eq!(status.applied.unwrap().kind, AppliedKind::Blocked);
+}
+
+#[test]
+fn foreground_changes_are_reported() {
+    let _serial = serial();
+    let mut engine = RemapEngine::new();
+    let changes = engine.foreground_changes();
+    engine
+        .start_plan(&plan(Resolution::LastInput), EngineOptions::default())
+        .unwrap();
+    let next = || changes.recv_timeout(Duration::from_secs(2)).unwrap();
+    // The names are lowercased as those of real applications are.
+    engine
+        .set_test_foreground(Some(&GAME.to_uppercase()))
+        .unwrap();
+    // The real application may have changed since the start.
+    let change = std::iter::from_fn(|| Some(next()))
+        .find(|c| c.exe.as_deref() == Some(GAME))
+        .unwrap();
+    assert_eq!(change.applied.kind, AppliedKind::Profile);
+    // Setting the same application again is no change, another one with the same rules is.
+    engine.set_test_foreground(Some(GAME)).unwrap();
+    engine.set_test_foreground(Some("x.test.exe")).unwrap();
+    engine.set_test_foreground(Some("y.test.exe")).unwrap();
+    for exe in ["x.test.exe", "y.test.exe"] {
+        let change = next();
+        assert_eq!(change.exe.as_deref(), Some(exe));
+        assert_eq!(change.applied.kind, AppliedKind::Default);
+    }
+
+    // A foreground event of Windows makes the engine look up the real application. The event
+    // names the window that is in the foreground anyway, so nobody else is misled.
+    engine.clear_test_foreground().unwrap();
+    // SAFETY: no preconditions; 0 and 0 mean the window itself.
+    unsafe { NotifyWinEvent(EVENT_SYSTEM_FOREGROUND, GetForegroundWindow(), 0, 0) };
+    let change = next();
+    assert_ne!(change.exe.as_deref(), Some("y.test.exe"));
+    assert_eq!(change.applied.kind, AppliedKind::Default);
+
+    engine.stop();
+    let status = engine.status();
+    assert_eq!((status.foreground_exe, status.applied), (None, None));
+    drop(engine);
+    assert!(changes.recv().is_err());
 }

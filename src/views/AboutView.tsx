@@ -1,4 +1,4 @@
-import { Copy } from 'lucide-react';
+import { CircleQuestionMark, Copy } from 'lucide-react';
 import { Button } from '../components/ui';
 import { useApp } from '../state/store';
 
@@ -25,6 +25,7 @@ const FACTS = [
 export function AboutView() {
   const info = useApp((s) => s.appInfo);
   const notify = useApp((s) => s.notify);
+  const setWelcomeOpen = useApp((s) => s.setWelcomeOpen);
   if (!info) return null;
   const copy = () =>
     navigator.clipboard.writeText(REPOSITORY).then(
@@ -37,6 +38,9 @@ export function AboutView() {
         <div>
           <h2>{info.name}</h2>
           <p className="muted">Keyboard remapping and diagnostics for {PLATFORMS[info.platform]}</p>
+          <Button icon={CircleQuestionMark} onClick={() => setWelcomeOpen(true)}>
+            How SnapKey works
+          </Button>
         </div>
         <p className="version">
           <span className="sr-only">Version </span>

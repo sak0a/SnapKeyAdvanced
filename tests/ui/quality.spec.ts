@@ -6,6 +6,17 @@ import { goTo, key, open, sampleConfig, VIEWS } from './helpers';
 
 const THEMES = ['dark', 'light'] as const;
 
+const FILES: Record<(typeof VIEWS)[number], string> = {
+  'Remap keys': 'bindings',
+  'Key groups': 'groups',
+  'Test bench': 'test-bench',
+  Profiles: 'profiles',
+  'App rules': 'app-rules',
+  Remapping: 'remapping',
+  Settings: 'settings',
+  About: 'about',
+};
+
 function seed(theme: Theme) {
   const config = sampleConfig();
   config.settings.theme = theme;
@@ -16,7 +27,7 @@ function seed(theme: Theme) {
 /** Bring a view into a state worth checking instead of its idle one. */
 async function stage(page: Page, view: (typeof VIEWS)[number]): Promise<void> {
   await goTo(page, view);
-  if (view === 'Bindings') {
+  if (view === 'Remap keys') {
     await key(page, 'KeyA').click();
     await key(page, 'KeyB').click();
   }
@@ -31,7 +42,7 @@ async function stage(page: Page, view: (typeof VIEWS)[number]): Promise<void> {
 for (const theme of THEMES) {
   for (const view of VIEWS) {
     test(`${view} is accessible in ${theme}`, async ({ page }) => {
-      await open(page, seed(theme));
+      await open(page, seed(theme), { frame: true });
       await stage(page, view);
       const { violations } = await new AxeBuilder({ page }).analyze();
       const serious = violations
@@ -45,6 +56,14 @@ for (const theme of THEMES) {
     await open(page, seed(theme));
     await goTo(page, 'Remapping');
     await page.getByRole('button', { name: 'Turn on' }).click();
+    const { violations } = await new AxeBuilder({ page }).include('dialog').analyze();
+    expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
+  });
+
+  test(`the welcome is accessible in ${theme}`, async ({ page }) => {
+    await open(page, seed(theme));
+    await goTo(page, 'About');
+    await page.getByRole('button', { name: 'How SnapKey works' }).click();
     const { violations } = await new AxeBuilder({ page }).include('dialog').analyze();
     expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
   });
@@ -65,11 +84,11 @@ for (const theme of THEMES) {
   });
 
   test(`screenshots in ${theme}`, async ({ page }) => {
-    await open(page, seed(theme), { detected: GERMAN });
+    await open(page, seed(theme), { detected: GERMAN, frame: true });
     for (const view of VIEWS) {
       await stage(page, view);
       await page.mouse.move(0, 0);
-      const file = `${view.toLowerCase().replace(' ', '-')}-${theme}.png`;
+      const file = `${FILES[view]}-${theme}.png`;
       await page.screenshot({ path: `docs/screenshots/${file}` });
     }
     if (theme !== 'dark') return;
@@ -83,9 +102,13 @@ for (const theme of THEMES) {
     }
     await expect(page.getByTestId('history-count')).toHaveText('5');
     await page.screenshot({ path: 'docs/screenshots/test-bench-active-dark.png' });
-    await goTo(page, 'Bindings');
+    await goTo(page, 'Remap keys');
     await page.keyboard.press('Control+k');
     await page.screenshot({ path: 'docs/screenshots/command-palette-dark.png' });
+    await page.keyboard.press('Escape');
+    await goTo(page, 'About');
+    await page.getByRole('button', { name: 'How SnapKey works' }).click();
+    await page.screenshot({ path: 'docs/screenshots/welcome-dark.png' });
   });
 }
 
@@ -96,20 +119,33 @@ for (const [width, height] of [
 ] as const) {
   test(`fits ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    await open(page, seed('dark'));
+    // With the window controls and the longest status, the title bar is at its fullest.
+    await open(page, seed('dark'), { frame: true });
+    await page.evaluate(() =>
+      window.__snapkeyMock?.emit({ state: 'running', activeBindings: 128 }),
+    );
     for (const view of VIEWS) {
       await stage(page, view);
       const overflow = await page.evaluate(() =>
         [
           ...document.querySelectorAll(
-            'html, main, .view, .lower, .composer, .form, .groups-side, .test-controls, .signal-panel, .topbar, .head, .engine, .block',
+            'html, main, .view, .lower, .composer, .form, .list-side, .live-state, .groups-tools, .test-controls, .signal-panel, .topbar, .topbar nav, .head, .steps, .engine, .block',
           ),
         ]
           .filter((el) => el.scrollWidth > el.clientWidth + 1)
           .map((el) => `${el.tagName}.${el.className}`),
       );
       expect(overflow, view).toEqual([]);
-      if (view === 'Bindings' || view === 'Groups' || view === 'Test bench') {
+      // Always something left to grab the window by.
+      const grip = await page.evaluate(() => {
+        const [left, right] = ['.topbar ul', '.engine-state'].map((s) =>
+          document.querySelector(s)?.getBoundingClientRect(),
+        );
+        return (right?.left ?? 0) - (left?.right ?? 0);
+      });
+      // App rules now occupies the reserved secondary-icon slot; a comfortable drag strip remains.
+      expect(grip).toBeGreaterThan(48);
+      if (view === 'Remap keys' || view === 'Key groups' || view === 'Test bench') {
         await expect(page.getByTestId('board')).toBeInViewport({ ratio: 1 });
         for (const code of ['Escape', 'ControlLeft', 'NumpadEnter'])
           await expect(key(page, code)).toBeInViewport({ ratio: 1 });

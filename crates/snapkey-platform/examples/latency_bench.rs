@@ -11,40 +11,62 @@ mod support;
 
 #[cfg(windows)]
 fn main() {
+    use snapkey_core::{AppliedKind, EnginePlan, Resolution};
     use snapkey_platform::{EngineOptions, RemapEngine};
-    use support::{frequency, inject, now, ObserverHook, F13, F14, F15};
+    use support::{frequency, inject, now, profile_entry, ObserverHook, F13, F14, F15};
+
+    /// `(scancode, up)`
+    type Event = (u16, bool);
+    const GROUP: (&[u16], Resolution) = (&[F13, F14], Resolution::LastInput);
 
     let n: usize = std::env::args()
         .nth(1)
         .map_or(5000, |a| a.parse().expect("N must be a number"));
     assert!(n > 0, "N must be positive");
 
-    let measure = |label: &str, mapping: Option<(u16, u16)>, diagnostics: bool, expected: u16| {
+    // Alternates between two events. Each result is timed up to its last event.
+    let measure = |label: &str,
+                   plan: Option<&EnginePlan>,
+                   diagnostics: bool,
+                   setup: Option<Event>,
+                   cycle: [(Event, &[Event]); 2]| {
         // Before the engine, so that it runs behind it.
         let observer = ObserverHook::install(true);
         let mut engine = RemapEngine::new();
-        if let Some(pair) = mapping {
+        if let Some(plan) = plan {
             engine
-                .start(&[pair], EngineOptions { diagnostics })
+                .start_plan(plan, EngineOptions { diagnostics })
                 .unwrap();
+        }
+        if let Some((scan, up)) = setup {
+            inject(scan, up);
+            observer.next();
         }
         let mut micros = Vec::with_capacity(n);
         // The first events warm up caches. Their number is even, and so is the total.
         for i in 0..100 + n.next_multiple_of(2) {
-            let up = i % 2 == 1;
+            let ((scan, up), expected) = cycle[i % 2];
             let start = now();
-            inject(F13, up);
-            let seen = observer.next();
-            assert_eq!(seen.key(), (expected, up));
+            inject(scan, up);
+            let mut end = start;
+            for event in expected {
+                let seen = observer.next();
+                assert_eq!(seen.key(), *event);
+                end = seen.ticks;
+            }
             if i >= 100 {
-                micros.push((seen.ticks - start) as f64 * 1e6 / frequency() as f64);
+                micros.push((end - start) as f64 * 1e6 / frequency() as f64);
             }
             std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        if let Some((scan, _)) = setup {
+            inject(scan, true);
+            observer.next();
         }
         micros.sort_by(f64::total_cmp);
         let last = micros.len() - 1;
         println!(
-            "{label:<28} {:>8.1} {:>8.1} {:>8.1} {:>8.1}",
+            "{label:<32} {:>8.1} {:>8.1} {:>8.1} {:>8.1}",
             micros[0],
             micros[last / 2],
             micros[last * 99 / 100],
@@ -56,17 +78,67 @@ fn main() {
         }
     };
 
+    let plan = |remaps: &[(u16, u16)], group| EnginePlan {
+        default: profile_entry(AppliedKind::Default, remaps, group),
+        apps: Default::default(),
+    };
+    let (unmapped, remap, group) = (
+        plan(&[(F15, F14)], None),
+        plan(&[(F13, F14)], None),
+        plan(&[], Some(GROUP)),
+    );
+    let same: [(Event, &[Event]); 2] = [
+        ((F13, false), &[(F13, false)]),
+        ((F13, true), &[(F13, true)]),
+    ];
+    let remapped: [(Event, &[Event]); 2] = [
+        ((F13, false), &[(F14, false)]),
+        ((F13, true), &[(F14, true)]),
+    ];
+    // With F13 held, every F14 event results in a release and a press.
+    let resolved: [(Event, &[Event]); 2] = [
+        ((F14, false), &[(F13, true), (F14, false)]),
+        ((F14, true), &[(F14, true), (F13, false)]),
+    ];
+
     println!("{n} events each, microseconds");
     println!(
-        "{:<28} {:>8} {:>8} {:>8} {:>8}",
+        "{:<32} {:>8} {:>8} {:>8} {:>8}",
         "", "min", "median", "p99", "max"
     );
     for _ in 0..2 {
-        measure("engine off", None, false, F13);
-        measure("engine on, key not mapped", Some((F15, F14)), false, F13);
-        measure("engine on, F13 -> F14", Some((F13, F14)), false, F14);
+        measure("engine off", None, false, None, same);
+        measure("key without a rule", Some(&unmapped), false, None, same);
+        measure("remapped key", Some(&remap), false, None, remapped);
+        measure(
+            "group member, passed through",
+            Some(&group),
+            false,
+            None,
+            same,
+        );
+        measure(
+            "group member, resolved (2 out)",
+            Some(&group),
+            false,
+            Some((F13, false)),
+            resolved,
+        );
     }
-    measure("same, with diagnostics", Some((F13, F14)), true, F14);
+    measure(
+        "remapped, with diagnostics",
+        Some(&remap),
+        true,
+        None,
+        remapped,
+    );
+    measure(
+        "resolved, with diagnostics",
+        Some(&group),
+        true,
+        Some((F13, false)),
+        resolved,
+    );
 }
 
 #[cfg(not(windows))]

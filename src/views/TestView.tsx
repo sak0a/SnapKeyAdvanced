@@ -73,7 +73,7 @@ export function TestView() {
   };
 
   let status: ReactNode =
-    'Your keyboard is not being read. Click a key to press it, or Shift-click to keep it held.';
+    'Your keyboard is not being read. Click keys on the board, or Shift-click to keep one held.';
   if (capturing)
     status = (
       <>
@@ -129,7 +129,7 @@ export function TestView() {
           </Button>
           <p className="test-mode">{status}</p>
           <label className="scenario">
-            <span className="sr-only">Scenario</span>
+            <span className="sr-only">Example</span>
             <select value={scenarioId} onChange={(e) => setScenarioId(e.target.value)}>
               {SCENARIOS.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -154,7 +154,7 @@ export function TestView() {
             action={<Button onClick={() => void stopEngine()}>Turn remapping off</Button>}
           >
             Remapping is on, so your keys would be mapped twice here. Turn it off to test with your
-            keyboard. The board and scenarios still work.
+            keyboard. The board and the examples still work.
           </Notice>
         )}
       </div>
@@ -178,7 +178,7 @@ function SignalPanel({ session, layout }: PanelProps) {
     <section className="signal-panel" aria-labelledby="signal-title">
       <div className="signal-head">
         <h2 id="signal-title">
-          Signal{' '}
+          Result{' '}
           <span className="count" data-testid="history-count">
             {history.length}
           </span>
@@ -188,7 +188,7 @@ function SignalPanel({ session, layout }: PanelProps) {
           legend="Show the input history as"
           value={mode}
           options={[
-            { value: 'trace', label: 'Trace' },
+            { value: 'trace', label: 'Timeline' },
             { value: 'list', label: 'List' },
           ]}
           onChange={setMode}
@@ -220,7 +220,7 @@ function SignalPanel({ session, layout }: PanelProps) {
       </div>
       {mode === 'trace' && history.length === 0 && (
         <p className="signal-empty" aria-hidden>
-          Press a key or play a scenario. Kept in memory only, cleared when you leave.
+          Click a key on the board, start a test or play an example.
         </p>
       )}
     </section>
@@ -234,7 +234,7 @@ function Now({ session, layout }: PanelProps) {
     <dl className="now">
       <KeyRow kind="held" label="Pressed" keys={held} layout={layout} />
       <KeyRow kind="output" label="Output" keys={result.logicalDown} layout={layout} />
-      <KeyRow kind="suppressed" label="Suppressed" keys={result.suppressed} layout={layout} />
+      <KeyRow kind="suppressed" label="Blocked" keys={result.suppressed} layout={layout} />
       {result.conflicts.map((c) => {
         const group = profile.groups.find((g) => g.id === c.groupId);
         return (
@@ -242,7 +242,7 @@ function Now({ session, layout }: PanelProps) {
             <div key={c.groupId}>
               <dt className="sr-only">Conflict</dt>
               <dd title={RESOLUTIONS[group.resolution].label}>
-                {group.name}: {c.winner ? `${keyName(c.winner, layout)} wins` : 'none active'}
+                {group.name}: {c.winner ? `${keyName(c.winner, layout)} wins` : 'neither comes out'}
               </dd>
             </div>
           )
@@ -305,7 +305,7 @@ const HistoryItem = memo(function HistoryItem(p: {
           </span>
         ))}
         {row.outputs.length === 0 && (
-          <span className="muted">{row.down ? 'Suppressed' : 'No change'}</span>
+          <span className="muted">{row.down ? 'Blocked' : 'No change'}</span>
         )}
       </span>
     </li>

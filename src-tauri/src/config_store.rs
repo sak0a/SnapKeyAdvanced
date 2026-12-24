@@ -25,6 +25,8 @@ pub struct ConfigStore {
     config: Config,
     /// Handed out once by [`take_report`](Self::take_report).
     report: Option<MigrationReport>,
+    /// Set when this run created the config; see [`take_created`](Self::take_created).
+    created: bool,
     /// The next save replaces something worth keeping.
     backup_before_save: bool,
 }
@@ -38,6 +40,7 @@ impl ConfigStore {
             legacy_layout,
             config: Config::default(),
             report: None,
+            created: false,
             backup_before_save: false,
         }
     }
@@ -52,6 +55,11 @@ impl ConfigStore {
 
     pub fn take_report(&mut self) -> Option<MigrationReport> {
         self.report.take()
+    }
+
+    /// True once after the config was created: on the first run, or from a v3 file.
+    pub fn take_created(&mut self) -> bool {
+        std::mem::take(&mut self.created)
     }
 
     /// Reads the config file. Creates it from a v3 file or the defaults when there is none, and
@@ -88,6 +96,7 @@ impl ConfigStore {
                 self.backup(&self.path, "migration")?;
                 self.write(config)?;
                 self.report = Some(report);
+                self.created = true;
                 Ok(())
             }
             ImportResult::Failure { errors } => {
@@ -109,7 +118,9 @@ impl ConfigStore {
             .clone()
             .and_then(|path| Some((read_text(&path).ok()?, path)));
         let Some((text, path)) = legacy else {
-            return self.write(Config::default());
+            self.write(Config::default())?;
+            self.created = true;
+            return Ok(());
         };
         let (config, report) = match parse_config_text(&text, self.legacy_layout) {
             ImportResult::Success {
@@ -133,6 +144,7 @@ impl ConfigStore {
         };
         self.write(config)?;
         self.report = report;
+        self.created = true;
         Ok(())
     }
 

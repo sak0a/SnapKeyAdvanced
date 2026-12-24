@@ -1,8 +1,10 @@
 //! Stub for operating systems without an implementation.
 
 use std::convert::Infallible;
+use std::sync::Arc;
 
-use crate::remap::Table;
+use crate::engine::Listener;
+use crate::remap::Tables;
 use crate::{Capabilities, DetectedKeyboardLayout, EngineOptions, EngineSnapshot, PlatformError};
 
 pub(crate) const CAPABILITIES: Capabilities = Capabilities {
@@ -14,11 +16,15 @@ pub(crate) const CAPABILITIES: Capabilities = Capabilities {
 pub(crate) struct Session(Infallible);
 
 impl Session {
-    pub(crate) fn start(_: Table, _: EngineOptions) -> Result<Self, PlatformError> {
+    pub(crate) fn start(
+        _: Tables,
+        _: EngineOptions,
+        _: Arc<Listener>,
+    ) -> Result<Self, PlatformError> {
         Err(PlatformError::Unsupported)
     }
 
-    pub(crate) fn update(&self, _: Table) -> Result<(), PlatformError> {
+    pub(crate) fn update(&self, _: Tables) -> Result<(), PlatformError> {
         match self.0 {}
     }
 

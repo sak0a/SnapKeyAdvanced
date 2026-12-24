@@ -12,6 +12,9 @@ publish.workspace = true
 # cannot press physical keys. Never enable it in a shipped build.
 native-tests = []
 
+[dependencies]
+snapkey-core = { path = "../snapkey-core" }
+
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",
@@ -21,6 +24,7 @@ windows-sys = { version = "0.61", features = [
     "Win32_System_Performance",
     "Win32_System_Registry",
     "Win32_System_Threading",
+    "Win32_UI_Accessibility",
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_WindowsAndMessaging",
 ] }

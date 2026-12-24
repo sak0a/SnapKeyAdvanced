@@ -6,13 +6,15 @@ import { ConfirmDialog, Dialog } from './components/Dialog';
 import { EngineConsent } from './components/EngineConsent';
 import { Header } from './components/Header';
 import { MigrationDetails } from './components/MigrationDetails';
-import { TopBar } from './components/TopBar';
+import { TitleStrip, TopBar } from './components/TopBar';
 import { Tooltips } from './components/Tooltips';
 import { Button, IconButton, Notice } from './components/ui';
+import { Welcome } from './components/Welcome';
 import { useAppearance } from './hooks/useAppearance';
 import { useShortcuts } from './hooks/useShortcuts';
 import { useApp, type ViewId } from './state/store';
 import { AboutView } from './views/AboutView';
+import { AppRulesView } from './views/AppRulesView';
 import { BindingsView } from './views/BindingsView';
 import { EngineView } from './views/EngineView';
 import { GroupsView } from './views/GroupsView';
@@ -25,6 +27,7 @@ const COMPONENTS: Record<ViewId, () => React.ReactNode> = {
   groups: GroupsView,
   test: TestView,
   profiles: ProfilesView,
+  'app-rules': AppRulesView,
   engine: EngineView,
   settings: SettingsView,
   about: AboutView,
@@ -36,11 +39,20 @@ export function App() {
   const phase = useApp((s) => s.phase);
   if (phase === 'loading')
     return (
-      <div className="boot" aria-busy="true">
-        <span />
+      <div className="app">
+        <TitleStrip />
+        <div className="boot" aria-busy="true">
+          <span />
+        </div>
       </div>
     );
-  if (phase === 'failed') return <LoadFailed />;
+  if (phase === 'failed')
+    return (
+      <div className="app">
+        <TitleStrip />
+        <LoadFailed />
+      </div>
+    );
   return <Shell />;
 }
 
@@ -101,6 +113,7 @@ function Shell() {
       </main>
       <Tooltips />
       <EngineConsent />
+      <Welcome />
       {paletteOpen && <CommandPalette />}
     </div>
   );
@@ -181,7 +194,7 @@ function LoadFailed() {
           confirmLabel="Reset"
           danger
           onClose={() => setConfirm(false)}
-          onConfirm={() => void reset().then(init)}
+          onConfirm={() => void reset().then(() => init())}
         >
           <p>All profiles and settings are replaced. The current file is backed up first.</p>
         </ConfirmDialog>

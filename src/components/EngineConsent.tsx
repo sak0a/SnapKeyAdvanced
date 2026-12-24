@@ -1,3 +1,4 @@
+import { GROUPS_COPY } from '../copy';
 import { activeProfile } from '../domain/config';
 import { useLayout } from '../hooks/useLayout';
 import { useApp } from '../state/store';
@@ -36,7 +37,7 @@ export function EngineConsent() {
       <h3>What it does not do</h3>
       <ul>
         <li>It does not record what you type. Only counters are kept.</li>
-        <li>It does not apply key groups, timing changes or automated input.</li>
+        <li>{GROUPS_COPY.consent}</li>
         <li>It does not hide itself from other software.</li>
       </ul>
       <p className="muted">

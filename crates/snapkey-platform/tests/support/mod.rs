@@ -10,6 +10,7 @@ use std::sync::mpsc;
 use std::thread::JoinHandle;
 use std::time::Duration;
 
+use snapkey_core::{AppliedKind, AppliedPlan, GroupPlan, PlanEntry, ProfilePlan, Resolution};
 use snapkey_platform::SYNTHETIC_SOURCE_MARKER;
 use windows_sys::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -30,6 +31,31 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 pub const F13: u16 = 0x64;
 pub const F14: u16 = 0x65;
 pub const F15: u16 = 0x66;
+
+/// A plan entry with remaps and at most one key group.
+pub fn profile_entry(
+    kind: AppliedKind,
+    remaps: &[(u16, u16)],
+    group: Option<(&[u16], Resolution)>,
+) -> PlanEntry {
+    PlanEntry {
+        applied: AppliedPlan {
+            kind,
+            groups_live: group.is_some(),
+            ..AppliedPlan::default()
+        },
+        profile: Some(ProfilePlan {
+            remaps: remaps.to_vec(),
+            groups: group
+                .into_iter()
+                .map(|(keys, resolution)| GroupPlan {
+                    keys: keys.to_vec(),
+                    resolution,
+                })
+                .collect(),
+        }),
+    }
+}
 
 /// An injected event as the observer hook sees it.
 #[derive(Debug, Clone, Copy)]

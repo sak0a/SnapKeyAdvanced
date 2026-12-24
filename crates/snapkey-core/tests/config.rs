@@ -41,7 +41,8 @@ fn default_matches_the_contract() {
                 { "id": "vertical", "name": "Vertical", "keys": ["KeyW", "KeyS"],
                   "resolution": "lastInput", "color": 1 }
             ]
-        }]
+        }],
+        "appRules": []
     });
     assert_eq!(serde_json::to_value(Config::default()).unwrap(), expected);
     assert_eq!(validate(&Config::default()), Ok(()));
@@ -506,4 +507,137 @@ fn effective_remaps_uses_enabled_bindings_only() {
         binding("7", "Nope", "KeyE"),
     ]);
     assert_eq!(effective_remaps(&p), expected);
+}
+
+fn rule(id: &str, exe: &str, profile_id: Option<&str>) -> AppRule {
+    AppRule {
+        id: id.into(),
+        exe: exe.into(),
+        action: match profile_id {
+            Some(_) => AppAction::Profile,
+            None => AppAction::Block,
+        },
+        profile_id: profile_id.map(String::from),
+        apply_groups: false,
+        enabled: true,
+    }
+}
+
+#[test]
+fn app_rules() {
+    let with = |list: Vec<AppRule>| errors(|c| c.app_rules = list);
+    // Any executable can be given a profile, also one with an advisory.
+    let mut list: Vec<_> = list_prohibition_advisories()
+        .iter()
+        .map(|a| rule(a.exe, a.exe, Some("default")))
+        .collect();
+    list.push(rule("1", "my game \u{e9}.exe", Some("default")));
+    list.push(rule("2", "b.exe", None));
+    assert!(with(list).is_empty());
+
+    for exe in [
+        "",
+        ".exe",
+        "game",
+        "game.com",
+        "Game.exe",
+        "game.EXE",
+        "\u{c9}.exe",
+        "c:\\game.exe",
+        "a/game.exe",
+        "c:game.exe",
+        " game.exe",
+        "game.exe ",
+        "ga\nme.exe",
+        "g*.exe",
+        &format!("{}.exe", "a".repeat(61)),
+    ] {
+        assert_eq!(
+            with(vec![rule("1", exe, None)]),
+            one(ErrorCode::InvalidExe, "/appRules/0/exe"),
+            "{exe:?}"
+        );
+    }
+    assert!(with(vec![rule("1", &format!("{}.exe", "a".repeat(60)), None)]).is_empty());
+
+    let mut twice = vec![
+        rule("1", "a.exe", None),
+        rule("2", "a.exe", Some("default")),
+    ];
+    assert_eq!(
+        with(twice.clone()),
+        one(ErrorCode::DuplicateExe, "/appRules/1/exe")
+    );
+    twice[0].enabled = false;
+    assert!(with(twice).is_empty());
+    assert_eq!(
+        with(vec![rule("1", "a.exe", None), rule("1", "b.exe", None)]),
+        one(ErrorCode::DuplicateId, "/appRules/1/id")
+    );
+    assert_eq!(
+        with(vec![rule("", "a.exe", None)]),
+        one(ErrorCode::InvalidId, "/appRules/0/id")
+    );
+
+    let at = "/appRules/0/profileId";
+    assert_eq!(
+        with(vec![rule("1", "a.exe", Some("nope"))]),
+        one(ErrorCode::ProfileNotFound, at)
+    );
+    let mut missing = rule("1", "a.exe", None);
+    missing.action = AppAction::Profile;
+    assert_eq!(with(vec![missing]), one(ErrorCode::ProfileRequired, at));
+    let mut extra = rule("1", "a.exe", Some("default"));
+    extra.action = AppAction::Block;
+    assert_eq!(with(vec![extra]), one(ErrorCode::ProfileNotAllowed, at));
+}
+
+#[test]
+fn app_rule_count_limit() {
+    let many = |n: usize| -> Vec<_> {
+        (0..n)
+            .map(|i| rule(&i.to_string(), &format!("{i}.exe"), None))
+            .collect()
+    };
+    assert!(errors(|c| c.app_rules = many(MAX_APP_RULES)).is_empty());
+    assert_eq!(
+        errors(|c| c.app_rules = many(MAX_APP_RULES + 1)),
+        one(ErrorCode::TooManyAppRules, "/appRules")
+    );
+}
+
+#[test]
+fn app_rules_wire_shape_and_older_files() {
+    let mut config = Config::default();
+    let mut old = serde_json::to_value(&config).unwrap();
+    old.as_object_mut().unwrap().remove("appRules");
+    let ImportResult::Success { config: loaded, .. } =
+        parse_config_text(&old.to_string(), Layout::Qwerty)
+    else {
+        panic!("a file without appRules must load");
+    };
+    assert_eq!(loaded, config);
+
+    config.app_rules = vec![
+        rule("1", "a.exe", None),
+        AppRule {
+            apply_groups: true,
+            ..rule("2", "b.exe", Some("default"))
+        },
+    ];
+    let wire = serde_json::to_value(&config).unwrap();
+    assert_eq!(
+        wire["appRules"],
+        serde_json::json!([
+            { "id": "1", "exe": "a.exe", "action": "block", "applyGroups": false, "enabled": true },
+            { "id": "2", "exe": "b.exe", "action": "profile", "profileId": "default",
+              "applyGroups": true, "enabled": true },
+        ])
+    );
+    let ImportResult::Success { config: loaded, .. } =
+        parse_config_text(&to_pretty_json(&config), Layout::Qwerty)
+    else {
+        panic!("round trip failed");
+    };
+    assert_eq!(loaded, config);
 }

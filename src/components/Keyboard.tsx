@@ -314,7 +314,7 @@ const Key = memo(function Key(p: KeyProps) {
     p.mark === 'to' && 'chosen as target',
     p.held && (p.latched ? 'held down' : 'pressed'),
     p.output && 'output active',
-    p.suppressed && 'suppressed',
+    p.suppressed && 'blocked',
   ]
     .filter(Boolean)
     .join(', ');
