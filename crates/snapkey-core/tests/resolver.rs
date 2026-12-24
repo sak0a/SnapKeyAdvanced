@@ -116,6 +116,40 @@ fn repeats_and_exempt_keys() {
 }
 
 #[test]
+fn exempt_keys_keep_ownership_of_their_target() {
+    // KeyA acts as KeyB. KeyB is physically held when the resolver takes over, so it is exempt:
+    // it owns KeyB (its own, unchanged output) until released, but stays out of group resolution.
+    let p = profile(vec![binding("1", "KeyA", "KeyB")], vec![]);
+    let (a, b) = (sc("KeyA"), sc("KeyB"));
+    let up = |scancode| KeyOutput {
+        scancode,
+        down: false,
+    };
+
+    // (a) Press A (it drives B, already owned) then release the physical B: B must not lift
+    // while A still holds that target.
+    let mut r = Resolver::new(&ProfilePlan::new(&p, true));
+    r.exempt_until_release(b);
+    assert!(r.is_exempt(b));
+    assert!(r.is_down(b)); // the exempt hold owns B
+    assert!(r.on_event(a, true).is_empty()); // B is already down, so nothing new is emitted
+    assert!(r.on_event(b, false).is_empty()); // the exempt release emits no premature B-up
+    assert!(r.is_down(b)); // B stays down, now owned only by A
+    assert!(!r.is_exempt(b));
+    assert_eq!(*r.on_event(a, false), [up(b)]); // the last owner releasing lifts B
+
+    // (b) The mirror case: with A and the exempt B both holding B, releasing A first must not
+    // emit B-up while physical B is still held.
+    let mut r = Resolver::new(&ProfilePlan::new(&p, true));
+    r.exempt_until_release(b);
+    assert!(r.on_event(a, true).is_empty());
+    assert!(r.on_event(a, false).is_empty()); // A released, B still held by the exempt hold
+    assert!(r.is_down(b));
+    assert_eq!(*r.on_event(b, false), [up(b)]); // only now, with every owner up, B lifts
+    assert!(!r.is_down(b));
+}
+
+#[test]
 fn unusable_input_is_ignored() {
     let mut r = Resolver::new(&ProfilePlan {
         remaps: vec![(0, 1), (1, 0x1234), (2, 2), (3, 4), (3, 5)],

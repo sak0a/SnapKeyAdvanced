@@ -235,6 +235,18 @@ pub(crate) fn decide(table: &mut Table, event: KeyEvent) -> Action {
         return Action::PassThrough;
     }
     let down = !event.up;
+    if resolver.is_exempt(scancode) {
+        // An exempt key acts as itself. The resolver keeps its ownership of its own output and
+        // tells us whether the event still has to reach applications: a release is swallowed
+        // while another input key holds the same target down, so a key shared with a remap does
+        // not lift early. The resulting events, if any, are injected like any other.
+        let outputs = resolver.on_event(scancode, down);
+        return if *outputs == [KeyOutput { scancode, down }] {
+            Action::PassThrough
+        } else {
+            Action::Replace(outputs)
+        };
+    }
     let outputs = match (down, resolver.is_held(scancode)) {
         (true, true) => resolver.repeat(scancode),
         (false, false) => {
@@ -411,6 +423,26 @@ mod tests {
             run_all(&mut t, &[down(D), down(A), up(A), down(A), up(A), up(D)]),
             ["pass", "pass", "pass", "-20 +1e", "-1e +20", "pass"]
         );
+    }
+
+    #[test]
+    fn an_exempt_target_is_not_released_while_a_remap_still_holds_it() {
+        // A acts as B; B is held when the table takes over, so it is exempt and owns B.
+        // (a) Press A (drives B, already down) then release the physical B: both are swallowed
+        // and B stays down, because A still holds it. The last owner releasing lifts B.
+        let mut t = remaps(&[(A, B)]);
+        t.exempt_until_release(B);
+        assert_eq!(run_all(&mut t, &[down(A), up(B)]), ["", ""]);
+        assert_eq!(run(&mut t, up(A)), "-30");
+        assert!(t.release_all().is_empty());
+
+        // (b) Mirror: release the remap A first; the still-held exempt B keeps B down, and B's
+        // own release then passes through unchanged.
+        let mut t = remaps(&[(A, B)]);
+        t.exempt_until_release(B);
+        assert_eq!(run_all(&mut t, &[down(A), up(A)]), ["", ""]);
+        assert_eq!(run(&mut t, up(B)), "pass");
+        assert!(t.release_all().is_empty());
     }
 
     #[test]

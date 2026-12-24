@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { DVORAK, GERMAN } from '../../src/backend/mock/layouts';
+import { defaultConfig } from '../../src/domain/config';
 import { bindingRows, goTo, key, open, sampleConfig } from './helpers';
 
 test('creates a binding with the mouse, then undoes and redoes it', async ({ page }) => {
@@ -324,6 +325,39 @@ test('asks for consent once before live remapping, dialog keeps focus', async ({
   await page.getByRole('button', { name: 'Turn off' }).click();
   await turnOn.click();
   await expect(page.getByText('Remapping on · 3 keys')).toBeVisible();
+});
+
+test('can turn on with an empty active profile when an enabled app rule remaps', async ({
+  page,
+}) => {
+  const config = defaultConfig();
+  // The active profile ("default") stays empty; a rule assigns another profile that remaps.
+  config.profiles.push({
+    id: 'left-hand',
+    name: 'Left hand only',
+    bindings: [{ id: 'x', from: 'KeyG', to: 'KeyH', enabled: true }],
+    groups: [],
+  });
+  config.appRules = [
+    {
+      id: 'rule-game',
+      exe: 'game.exe',
+      action: 'profile',
+      profileId: 'left-hand',
+      applyGroups: true,
+      enabled: true,
+    },
+  ];
+  await open(page, config, { hash: '#engine' });
+
+  const turnOn = page.getByRole('button', { name: 'Turn on' });
+  await expect(turnOn).toBeEnabled();
+  await expect(page.getByText('Per-app rules only')).toBeVisible();
+
+  await turnOn.click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Turn on' }).click();
+  await expect(page.getByRole('button', { name: 'Turn off' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Remapping is on' })).toBeVisible();
 });
 
 test('applies and removes the system-wide remap with consent', async ({ page }) => {

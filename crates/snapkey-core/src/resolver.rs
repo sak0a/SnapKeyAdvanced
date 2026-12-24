@@ -163,6 +163,14 @@ impl Resolver {
         (target != 0 && !self.exempt[slot]).then_some(target)
     }
 
+    /// Whether this key is currently held and exempt from the rules, acting as itself. Its events
+    /// must go straight to [`on_event`](Self::on_event), which keeps the key's ownership of its
+    /// own output and reports whether the event still has to reach applications.
+    #[inline(always)]
+    pub fn is_exempt(&self, scancode: u16) -> bool {
+        slot(scancode).is_some_and(|s| self.exempt[s])
+    }
+
     /// All keys for which [`tracks`](Self::tracks) holds.
     pub fn tracked_keys(&self) -> impl Iterator<Item = u16> + '_ {
         (0..SLOTS)
@@ -201,7 +209,17 @@ impl Resolver {
         };
         if self.exempt[source] {
             self.exempt[source] = down;
-            return Outputs::one(scancode, down);
+            if down {
+                return Outputs::one(scancode, down);
+            }
+            // The exempt key owns its own unchanged output. On release it gives that ownership
+            // up, but the target only lifts when no other input key still acts as it. Checked
+            // after clearing the flag above, so this key no longer counts as an owner itself.
+            return if self.is_target_held(scancode) {
+                Outputs::default()
+            } else {
+                Outputs::one(scancode, false)
+            };
         }
         let position = self.held().iter().position(|h| h.input == scancode);
         let (target, was_held) = match (down, position) {
@@ -283,7 +301,10 @@ impl Resolver {
 
     #[inline(always)]
     fn is_target_held(&self, scancode: u16) -> bool {
+        // An exempt key owns its own output (it acts as itself), so it holds that target down
+        // just like an input key remapped to it does.
         self.held().iter().any(|h| h.target == scancode)
+            || slot(scancode).is_some_and(|s| self.exempt[s])
     }
 
     #[inline(always)]

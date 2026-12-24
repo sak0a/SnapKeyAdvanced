@@ -15,6 +15,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useId, useState, type KeyboardEvent } from 'react';
+import { engineHasEffect } from '../domain/config';
 import { codeOfLetter } from '../domain/keyboard';
 import type { Theme } from '../domain/types';
 import { useExportConfig } from '../hooks/useExportConfig';
@@ -45,9 +46,7 @@ function useCommands(): Command[] {
   const exportConfig = useExportConfig();
   const { config, engine } = s;
   const running = engine?.state === 'running';
-  const active = config.profiles.find((p) => p.id === config.activeProfileId);
-  const canStart =
-    s.appInfo?.capabilities.sessionRemap && active?.bindings.some((b) => b.enabled) === true;
+  const canStart = s.appInfo?.capabilities.sessionRemap === true && engineHasEffect(config);
   const undoLabel = s.past.at(-1)?.label;
   const redoLabel = s.future.at(-1)?.label;
 

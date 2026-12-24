@@ -6,7 +6,7 @@ import { ForegroundNotice } from '../components/ForegroundNotice';
 import { KeyPair } from '../components/KeyCap';
 import { Button, Empty, Notice, Tag } from '../components/ui';
 import { GROUPS_COPY } from '../copy';
-import { activeProfile } from '../domain/config';
+import { activeProfile, engineHasEffect } from '../domain/config';
 import type { BoardLayout } from '../domain/keyboard';
 import type { EngineStatus, RemapPair, SystemRemapStatus } from '../domain/types';
 import { useLayout } from '../hooks/useLayout';
@@ -75,6 +75,10 @@ function SessionCard({ bindings, skipped, layout, profileName }: SessionProps) {
   const stop = useApp((s) => s.stopEngine);
   const refresh = useApp((s) => s.refreshEngine);
   const setView = useApp((s) => s.setView);
+  // The active profile may be empty while an enabled app rule still remaps or resolves per app,
+  // which the engine supports; in that case starting is valid even with no remaps listed here.
+  const canStart = useApp((s) => engineHasEffect(s.config));
+  const rulesOnly = bindings.length === 0 && canStart;
 
   const state = engine?.state ?? 'stopped';
   const running = state === 'running';
@@ -96,7 +100,7 @@ function SessionCard({ bindings, skipped, layout, profileName }: SessionProps) {
         <button
           type="button"
           className="power"
-          disabled={busy || (!running && bindings.length === 0)}
+          disabled={busy || (!running && !canStart)}
           onClick={() => (running ? void stop() : start())}
         >
           <Breaker />
@@ -118,7 +122,9 @@ function SessionCard({ bindings, skipped, layout, profileName }: SessionProps) {
           </h2>
           <p className="muted">
             {running
-              ? `The remaps of ${profileName} work in your other apps until you turn this off or quit.`
+              ? rulesOnly
+                ? 'Your app rules decide what changes in each app, until you turn this off or quit.'
+                : `The remaps of ${profileName} work in your other apps until you turn this off or quit.`
               : 'Your keyboard works as usual. Nothing is intercepted.'}
           </p>
           {engine?.lastError && <Notice tone="error">{engine.lastError}</Notice>}
@@ -140,6 +146,14 @@ function SessionCard({ bindings, skipped, layout, profileName }: SessionProps) {
           </h3>
           {bindings.length > 0 ? (
             <PairList bindings={bindings} layout={layout} />
+          ) : rulesOnly ? (
+            <Empty
+              title="Per-app rules only"
+              action={<Button onClick={() => setView('app-rules')}>See app rules</Button>}
+            >
+              {profileName} has no remaps of its own, so nothing changes by default. Your app rules
+              decide what each app gets.
+            </Empty>
           ) : (
             <Empty
               title="Nothing to turn on yet"

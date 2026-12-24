@@ -140,6 +140,46 @@ fn key_held_before_start_is_released_as_itself() {
     assert_eq!(observer.drain_keys(), [(F14, false), (F14, true)]);
 }
 
+/// F14 is held before the engine starts, so it is exempt and acts as itself. With F13 remapped
+/// to F14, the shared key must stay down until every owner (F13's remap and the exempt F14) is
+/// released, whichever order they go up in.
+#[test]
+fn an_exempt_key_shared_with_a_remap_releases_only_when_all_owners_are_up() {
+    let _serial = serial();
+    for remap_last in [true, false] {
+        let observer = ObserverHook::install(false);
+        inject(F14, false); // F14 down before the hook exists.
+        observer.next();
+        assert!(is_down(VK_F14));
+
+        let engine = started(&[(F13, F14)], false); // F13 acts as F14.
+
+        // F13 goes down and also drives F14, which is already down: nothing is emitted.
+        inject(F13, false);
+        assert_eq!(observer.drain_keys(), [], "down");
+        assert!(is_down(VK_F14));
+
+        // Release whichever owner comes first; F14 must not lift yet.
+        let (first, second) = if remap_last { (F14, F13) } else { (F13, F14) };
+        inject(first, true);
+        assert_eq!(observer.drain_keys(), [], "{remap_last}: first release");
+        assert!(is_down(VK_F14), "{remap_last}: still held");
+
+        // Releasing the last owner finally lifts F14.
+        inject(second, true);
+        assert_eq!(
+            observer.drain_keys(),
+            [(F14, true)],
+            "{remap_last}: last release"
+        );
+        assert!(!is_down(VK_F14), "{remap_last}: released");
+
+        drop(engine);
+        inject(F13, true);
+        observer.drain();
+    }
+}
+
 #[test]
 fn lifecycle_errors_diagnostics_and_restart() {
     let _serial = serial();
