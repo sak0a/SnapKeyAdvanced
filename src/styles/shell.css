@@ -25,6 +25,29 @@
 .brand img {
   border-radius: 5px;
 }
+/* The mark draws itself in once, together with the keyboard's intro. */
+.logo-mark .logo-frame,
+.logo-mark .logo-step {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 0;
+}
+:root[data-intro] .logo-mark .logo-frame {
+  animation: logo-draw 560ms var(--out) both;
+}
+:root[data-intro] .logo-mark .logo-step {
+  animation: logo-draw 560ms 140ms var(--out) both;
+}
+@keyframes logo-draw {
+  from {
+    stroke-dashoffset: 100;
+  }
+}
+/* "Advanced" rides along only where the title bar is comfortably wide. */
+@media (max-width: 1100px) {
+  .brand-sub {
+    display: none;
+  }
+}
 .topbar nav {
   position: relative;
   display: flex;

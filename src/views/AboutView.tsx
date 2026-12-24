@@ -1,4 +1,5 @@
 import { CircleQuestionMark, Copy } from 'lucide-react';
+import { Logo } from '../components/Logo';
 import { Button } from '../components/ui';
 import { useApp } from '../state/store';
 
@@ -46,7 +47,7 @@ export function AboutView() {
           <span className="sr-only">Version </span>
           {info.version}
         </p>
-        <img src="/appicon.png" alt="" width={72} height={72} draggable={false} />
+        <Logo size={72} />
       </section>
       <section className="block" aria-labelledby="privacy-title">
         <h2 id="privacy-title">Privacy</h2>

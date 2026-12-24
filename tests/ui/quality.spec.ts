@@ -60,12 +60,17 @@ for (const theme of THEMES) {
     expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
   });
 
-  test(`the welcome is accessible in ${theme}`, async ({ page }) => {
+  test(`the onboarding tour is accessible on every step in ${theme}`, async ({ page }) => {
     await open(page, seed(theme));
     await goTo(page, 'About');
     await page.getByRole('button', { name: 'How SnapKey works' }).click();
-    const { violations } = await new AxeBuilder({ page }).include('dialog').analyze();
-    expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
+    const dialog = page.getByRole('dialog', { name: 'How SnapKey works' });
+    for (let i = 0; i < 5; i++) {
+      const { violations } = await new AxeBuilder({ page }).include('dialog').analyze();
+      const serious = violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+      expect(serious, `step ${i + 1}`).toEqual([]);
+      if (i < 4) await dialog.getByRole('button', { name: 'Next' }).click();
+    }
   });
 
   test(`command palette is accessible in ${theme}`, async ({ page }) => {
@@ -108,7 +113,12 @@ for (const theme of THEMES) {
     await page.keyboard.press('Escape');
     await goTo(page, 'About');
     await page.getByRole('button', { name: 'How SnapKey works' }).click();
+    const tour = page.getByRole('dialog', { name: 'How SnapKey works' });
     await page.screenshot({ path: 'docs/screenshots/welcome-dark.png' });
+    await tour.getByRole('button', { name: 'Next' }).click();
+    await tour.getByRole('button', { name: 'Next' }).click();
+    await expect(tour.getByRole('heading', { name: 'Key groups' })).toBeVisible();
+    await page.screenshot({ path: 'docs/screenshots/onboarding-groups-dark.png' });
   });
 }
 

@@ -521,30 +521,108 @@ kbd {
   overflow-wrap: anywhere;
 }
 
-/* --- how SnapKey works */
-.dialog.welcome {
-  width: min(860px, calc(100vw - 40px));
+/* --- onboarding tour ("How SnapKey works") */
+.dialog.onboard {
+  width: min(520px, calc(100vw - 48px));
 }
-.panels {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 28px;
+.onboard-inner {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
-.panels section {
+.onboard > .onboard-inner > header {
+  padding: 16px 16px 0 28px;
+}
+.onboard .eyebrow {
+  margin: 0;
+  font-family: var(--mono);
+  letter-spacing: 0.02em;
+}
+.onboard-body {
+  padding: 6px 28px 10px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.onboard-step {
   display: grid;
-  align-content: start;
   justify-items: start;
-  gap: 6px;
+  gap: 10px;
+  animation: onboard-in var(--mid) var(--out);
 }
-.panels h3 {
-  font-family: var(--display);
-  font-size: 17px;
-  letter-spacing: -0.015em;
-  line-height: 24px;
+@keyframes onboard-in {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
 }
-.panels p {
-  padding-top: 2px;
+.onboard-step h2 {
+  font-size: 24px;
+  letter-spacing: -0.025em;
+  line-height: 30px;
+}
+.onboard-copy {
+  display: grid;
+  gap: 10px;
   color: var(--muted);
+}
+.onboard-copy strong {
+  color: var(--text);
+}
+.onboard .panel-art {
+  height: 92px;
+}
+.onboard .panel-art.hero {
+  align-self: stretch;
+  justify-content: center;
+  color: var(--text);
+}
+.rules-art {
+  gap: 8px;
+}
+.chip {
+  padding: 7px 12px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 10px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+.chip-on {
+  border-color: transparent;
+  background: var(--ch2);
+  color: var(--on-ch2);
+}
+.onboard .onboard-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 24px 22px;
+}
+.dots {
+  display: flex;
+  gap: 8px;
+}
+.dot {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--line-strong);
+  cursor: pointer;
+  transition:
+    width var(--fast) var(--out),
+    background var(--fast);
+}
+.dot[aria-selected='true'] {
+  width: 22px;
+  border-radius: 5px;
+  background: var(--ch2);
+}
+.dot:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
 }
 .panel-art {
   position: relative;

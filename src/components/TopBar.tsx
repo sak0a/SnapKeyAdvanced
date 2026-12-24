@@ -3,6 +3,7 @@ import { useSlidingMarker } from '../motion/motion';
 import { useApp, type ViewId } from '../state/store';
 import { VIEWS } from '../views/registry';
 import { Breaker } from './Breaker';
+import { Logo } from './Logo';
 import { dragWindow, WindowControls } from './WindowControls';
 
 /** The work itself on the left; the rest is secondary. */
@@ -20,8 +21,10 @@ export function TitleStrip({ children }: { children?: ReactNode }) {
       }}
     >
       <div className="brand">
-        <img src="/appicon.png" alt="" width={20} height={20} draggable={false} />
-        <span>SnapKey</span>
+        <Logo size={20} />
+        <span>
+          SnapKey<span className="brand-sub"> Advanced</span>
+        </span>
       </div>
       {children}
       <WindowControls />

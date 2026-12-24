@@ -852,17 +852,67 @@ test('hides the steps and brings them back', async ({ page }) => {
   await expect(steps).toBeVisible();
 });
 
-test.describe('welcome', () => {
+test.describe('onboarding tour', () => {
   const welcome = { name: 'How SnapKey works' };
+  const STEPS = [
+    'Welcome to SnapKey',
+    'Remap keys',
+    'Key groups',
+    'App rules',
+    'Privacy & consent',
+  ];
 
-  test('introduces a new configuration once and leads to the first remap', async ({ page }) => {
+  test('introduces a new configuration as a guided tour that lands on Remap keys', async ({
+    page,
+  }) => {
     await open(page, undefined, { hash: '' });
     const dialog = page.getByRole('dialog', welcome);
-    await expect(dialog).toContainText('Key groups always run in the Test bench');
-    await expect(dialog.getByRole('button', { name: 'Remap a key' })).toBeFocused();
-    await page.keyboard.press('Enter');
+    await expect(dialog.getByRole('heading', { name: STEPS[0] })).toBeVisible();
+    await expect(dialog.getByText('Step 1 of 5', { exact: true })).toBeVisible();
+    const next = dialog.getByRole('button', { name: 'Next' });
+    await expect(next).toBeFocused();
+    for (const title of STEPS.slice(1)) {
+      await next.click();
+      await expect(dialog.getByRole('heading', { name: title })).toBeVisible();
+    }
+    await expect(dialog).toContainText('no claim that it works with online games');
+    await dialog.getByRole('button', { name: 'Get started' }).click();
     await expect(dialog).toBeHidden();
-    await expect(key(page, 'Escape')).toBeFocused();
+    await expect(page.getByRole('heading', { level: 1, name: 'Remap keys' })).toBeVisible();
+  });
+
+  test('goes back and forward, navigates by arrows and dots, and skips', async ({ page }) => {
+    await open(page);
+    await page.keyboard.press('Control+k');
+    await page.keyboard.type('how snapkey');
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('dialog', welcome);
+    await dialog.getByRole('button', { name: 'Next' }).click();
+    await expect(dialog.getByRole('heading', { name: 'Remap keys' })).toBeVisible();
+    await page.keyboard.press('ArrowRight');
+    await expect(dialog.getByRole('heading', { name: 'Key groups' })).toBeVisible();
+    await page.keyboard.press('ArrowLeft');
+    await dialog.getByRole('button', { name: 'Back' }).click();
+    await expect(dialog.getByRole('heading', { name: 'Welcome to SnapKey' })).toBeVisible();
+    await dialog.getByRole('tab', { name: 'Step 4: App rules' }).click();
+    await expect(dialog.getByRole('heading', { name: 'App rules' })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Skip', exact: true }).click();
+    await expect(dialog).toBeHidden();
+  });
+
+  test('re-opens from About and runs without animation under reduced motion', async ({ page }) => {
+    const config = sampleConfig();
+    config.settings.reducedMotion = 'on';
+    await open(page, config);
+    await goTo(page, 'About');
+    await page.getByRole('button', { name: 'How SnapKey works' }).click();
+    const dialog = page.getByRole('dialog', welcome);
+    await expect(dialog).toBeVisible();
+    expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+    await dialog.getByRole('button', { name: 'Next' }).click();
+    await dialog.getByRole('button', { name: 'Next' }).click();
+    await expect(dialog.getByRole('heading', { name: 'Key groups' })).toBeVisible();
+    expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
   });
 
   test('stays away from a known configuration, a later window and a damaged file', async ({
