@@ -1,9 +1,11 @@
 //! Windows implementation, built only on documented Win32 facilities.
 
 mod hook;
+mod layout;
 mod registry;
 
 pub(crate) use hook::Session;
+pub(crate) use layout::detect_keyboard_layout;
 pub(crate) use registry::{clear_system_remap, is_elevated, read_system_remap, write_system_remap};
 
 #[cfg(feature = "native-tests")]

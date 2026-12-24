@@ -3,10 +3,18 @@
  * hooked, saved or read from disk. Tests can reach it through `window.__snapkeyMock`.
  */
 import { activeProfile, defaultConfig } from '../../domain/config';
-import type { Config, EngineStatus, ImportResult, SystemRemapStatus } from '../../domain/types';
+import type {
+  Config,
+  DetectedLayout,
+  EngineStatus,
+  ImportResult,
+  MigrationReport,
+  SystemRemapStatus,
+} from '../../domain/types';
 import { validateConfig } from '../../domain/validation';
 import type { Backend } from '../types';
 import { parseConfigText } from './import';
+import { GERMAN } from './layouts';
 import { simulate } from './simulate';
 
 export interface MockBackend extends Backend {
@@ -15,8 +23,12 @@ export interface MockBackend extends Backend {
   saveCount: number;
   /** Next result of the "open file" dialog. */
   nextImport: ImportResult | null;
+  /** What `detect_keyboard_layout` answers. */
+  detected: DetectedLayout | null;
   /** Emit an engine status as if it was changed from the tray. */
   emit(status: Partial<EngineStatus>): void;
+  /** Emit `app://navigate`, as the tray does. */
+  navigate(view: string): void;
 }
 
 declare global {
@@ -24,13 +36,19 @@ declare global {
     __snapkeyMock?: MockBackend;
     /** Set by tests before load to start from a given config. */
     __snapkeySeed?: Config;
+    /** Detected layout to start with (default: German QWERTZ). */
+    __snapkeyLayout?: DetectedLayout | null;
+    /** Migration report returned by the first `load_config`. */
+    __snapkeyMigration?: MigrationReport;
   }
 }
 
 export function createMockBackend(seed?: Config): MockBackend {
-  const initial = seed ?? (typeof window === 'undefined' ? undefined : window.__snapkeySeed);
+  const page = typeof window === 'undefined' ? undefined : window;
+  const initial = seed ?? page?.__snapkeySeed;
   let saved = structuredClone(initial ?? defaultConfig());
   const listeners = new Set<(s: EngineStatus) => void>();
+  const navigators = new Set<(view: string) => void>();
   let engine: EngineStatus = {
     state: 'stopped',
     activeBindings: 0,
@@ -58,15 +76,20 @@ export function createMockBackend(seed?: Config): MockBackend {
     },
     saveCount: 0,
     nextImport: null,
+    detected: page?.__snapkeyLayout === undefined ? GERMAN : page.__snapkeyLayout,
+    navigate: (view) => navigators.forEach((l) => l(view)),
     emit: (status) => void setEngine(status),
     getAppInfo: async () => ({
       name: 'SnapKey Advanced',
-      version: '4.0.0',
+      version: '4.0.0-alpha.1',
       platform: 'windows',
       configPath: 'C:\\Users\\you\\AppData\\Roaming\\SnapKeyAdvanced\\config.json',
       capabilities: { sessionRemap: true, systemRemap: true, tray: true },
     }),
-    loadConfig: async () => ({ config: structuredClone(saved), migration: null }),
+    loadConfig: async () => ({
+      config: structuredClone(saved),
+      migration: page?.__snapkeyMigration ?? null,
+    }),
     saveConfig: async (config) => {
       const errors = validateConfig(config);
       if (errors.length > 0) return { ok: false, errors };
@@ -105,11 +128,16 @@ export function createMockBackend(seed?: Config): MockBackend {
       return structuredClone(system);
     },
     openConfigFolder: async () => undefined,
+    detectKeyboardLayout: async () => structuredClone(backend.detected),
     onEngineStatus: async (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
+    onNavigate: async (listener) => {
+      navigators.add(listener);
+      return () => navigators.delete(listener);
+    },
   };
-  if (typeof window !== 'undefined') window.__snapkeyMock = backend;
+  if (page) page.__snapkeyMock = backend;
   return backend;
 }

@@ -1,6 +1,7 @@
 import type {
   AppInfo,
   Config,
+  DetectedLayout,
   EngineStatus,
   ImportResult,
   Layout,
@@ -31,8 +32,12 @@ export interface Backend {
   systemRemapApply(bindings: RemapPair[]): Promise<SystemRemapStatus>;
   systemRemapClear(): Promise<SystemRemapStatus>;
   openConfigFolder(): Promise<void>;
+  /** Active OS input layout, or null where detection is not supported. */
+  detectKeyboardLayout(): Promise<DetectedLayout | null>;
   /** Subscribe to `engine://status`. Returns an unsubscribe function. */
   onEngineStatus(listener: (status: EngineStatus) => void): Promise<() => void>;
+  /** Subscribe to `app://navigate` (payload: a view id, not validated here). */
+  onNavigate(listener: (view: string) => void): Promise<() => void>;
 }
 
 /** Commands reject with `{ code, message }`; anything else becomes a readable string. */

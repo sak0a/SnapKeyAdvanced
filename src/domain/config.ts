@@ -6,7 +6,7 @@ export function defaultConfig(): Config {
     activeProfileId: 'default',
     settings: {
       theme: 'system',
-      layout: 'qwerty',
+      layout: 'auto',
       closeToTray: true,
       startMinimized: false,
       reducedMotion: 'system',

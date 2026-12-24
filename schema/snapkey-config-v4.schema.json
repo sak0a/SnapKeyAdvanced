@@ -178,12 +178,14 @@
           "default": "system"
         },
         "layout": {
+          "description": "\"auto\" follows the detected keyboard layout of the operating system.",
           "enum": [
+            "auto",
             "qwerty",
             "qwertz",
             "azerty"
           ],
-          "default": "qwerty"
+          "default": "auto"
         },
         "closeToTray": {
           "type": "boolean",

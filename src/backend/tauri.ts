@@ -21,6 +21,8 @@ export const tauriBackend: Backend = {
   systemRemapApply: (bindings) => invoke('system_remap_apply', { bindings, consent: true }),
   systemRemapClear: () => invoke('system_remap_clear', { consent: true }),
   openConfigFolder: () => invoke('open_config_folder'),
+  detectKeyboardLayout: () => invoke('detect_keyboard_layout'),
   onEngineStatus: (listener) =>
     listen<EngineStatus>('engine://status', (event) => listener(event.payload)),
+  onNavigate: (listener) => listen<string>('app://navigate', (event) => listener(event.payload)),
 };

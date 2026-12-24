@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { defaultConfig } from '../../src/domain/config';
-import type { Config } from '../../src/domain/types';
+import { US_ENGLISH } from '../../src/backend/mock/layouts';
+import type { Config, DetectedLayout, MigrationReport } from '../../src/domain/types';
 
 export const VIEWS = [
   'Bindings',
@@ -42,9 +43,23 @@ export function sampleConfig(): Config {
   return config;
 }
 
-export async function open(page: Page, seed?: Config): Promise<void> {
-  if (seed) await page.addInitScript((c) => (window.__snapkeySeed = c), seed);
-  await page.goto('/');
+interface OpenOptions {
+  detected?: DetectedLayout | null;
+  migration?: MigrationReport;
+  hash?: string;
+}
+
+export async function open(page: Page, seed?: Config, options: OpenOptions = {}): Promise<void> {
+  const { detected = US_ENGLISH, migration, hash = '' } = options;
+  await page.addInitScript(
+    (init) => {
+      window.__snapkeySeed = init.seed;
+      window.__snapkeyLayout = init.detected;
+      window.__snapkeyMigration = init.migration;
+    },
+    { seed, detected, migration },
+  );
+  await page.goto(`/${hash}`);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 }
 
@@ -52,5 +67,8 @@ export async function goTo(page: Page, view: (typeof VIEWS)[number]): Promise<vo
   await page.getByRole('navigation').getByRole('button', { name: view }).click();
   await expect(page.getByRole('heading', { level: 1, name: view })).toBeVisible();
 }
+
+export const bindingRows = (page: Page): Locator =>
+  page.getByRole('list', { name: 'Bindings' }).getByRole('listitem');
 
 export const key = (page: Page, code: string): Locator => page.locator(`[data-code="${code}"]`);

@@ -1,9 +1,14 @@
-import { FolderOpen } from 'lucide-react';
+import { FolderOpen, Monitor, Moon, Sun } from 'lucide-react';
 import { useId, type ReactNode } from 'react';
 import { errorMessage } from '../backend/types';
 import { Button, Segmented, Switch } from '../components/ui';
-import type { Layout, ReducedMotion, Settings, Theme } from '../domain/types';
+import { legendFor } from '../domain/keyboard';
+import type { LayoutSetting, ReducedMotion, Settings, Theme } from '../domain/types';
+import { useLayout } from '../hooks/useLayout';
 import { useApp } from '../state/store';
+
+/** Keys that tell the common layouts apart. */
+const PREVIEW = ['KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyT', 'KeyY'];
 
 export function SettingsView() {
   const settings = useApp((s) => s.config.settings);
@@ -12,6 +17,8 @@ export function SettingsView() {
   const backend = useApp((s) => s.backend);
   const mutate = useApp((s) => s.mutate);
   const setProblem = useApp((s) => s.setProblem);
+  const detected = useApp((s) => s.detected);
+  const layout = useLayout();
 
   const update = (label: string, change: Partial<Settings>) =>
     void mutate(label, (c) => ({ ...c, settings: { ...c.settings, ...change } }));
@@ -39,16 +46,16 @@ export function SettingsView() {
     <div className="view">
       <section aria-labelledby="look-title">
         <h2 id="look-title">Appearance</h2>
-        <div className="card">
+        <div className="card settings">
           <Row title="Theme" text="System follows your Windows setting.">
             {() => (
               <Segmented<Theme>
                 legend="Theme"
                 value={settings.theme}
                 options={[
-                  { value: 'system', label: 'System' },
-                  { value: 'dark', label: 'Dark' },
-                  { value: 'light', label: 'Light' },
+                  { value: 'system', label: 'System', icon: Monitor },
+                  { value: 'dark', label: 'Dark', icon: Moon },
+                  { value: 'light', label: 'Light', icon: Sun },
                 ]}
                 onChange={(theme) => update(`Theme: ${theme}`, { theme })}
               />
@@ -56,18 +63,37 @@ export function SettingsView() {
           </Row>
           <Row
             title="Keyboard layout"
-            text="Changes the letters shown on keys. Bindings stay on the same physical keys."
+            text={
+              <>
+                Changes the letters shown on keys. Bindings stay on the same physical keys.
+                <span className="layout-now">
+                  <span className="mini-caps" aria-hidden>
+                    {PREVIEW.map((code) => (
+                      <kbd key={code} className="keycap">
+                        {legendFor(code, layout).main}
+                      </kbd>
+                    ))}
+                  </span>
+                  {detected ? `Detected: ${detected.name}` : 'No layout detected, using QWERTY'}
+                </span>
+              </>
+            }
           >
             {() => (
-              <Segmented<Layout>
+              <Segmented<LayoutSetting>
                 legend="Keyboard layout"
                 value={settings.layout}
                 options={[
+                  { value: 'auto', label: 'Auto' },
                   { value: 'qwerty', label: 'QWERTY' },
                   { value: 'qwertz', label: 'QWERTZ' },
                   { value: 'azerty', label: 'AZERTY' },
                 ]}
-                onChange={(layout) => update(`Layout: ${layout.toUpperCase()}`, { layout })}
+                onChange={(value) =>
+                  update(`Layout: ${value === 'auto' ? 'automatic' : value.toUpperCase()}`, {
+                    layout: value,
+                  })
+                }
               />
             )}
           </Row>
@@ -92,7 +118,7 @@ export function SettingsView() {
 
       <section aria-labelledby="window-title">
         <h2 id="window-title">Window</h2>
-        <div className="card">
+        <div className="card settings">
           {toggle(
             'closeToTray',
             'Keep running when closed',
@@ -110,7 +136,7 @@ export function SettingsView() {
 
       <section aria-labelledby="data-title">
         <h2 id="data-title">Data</h2>
-        <div className="card">
+        <div className="card settings">
           {toggle(
             'diagnosticsEnabled',
             'Timing diagnostics',

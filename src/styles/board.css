@@ -1,184 +1,594 @@
-/* One key unit (--u) is derived from the container width, so the board always fits. */
+/*
+ * One key unit (--u) follows the container width, so the board always fits. Every key is an
+ * object: a skirt, a lighter face on top of it, and a shadow that tightens when pressed.
+ */
 .board {
   container-type: inline-size;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--well);
+  position: relative;
+}
+.board-case {
+  --pad: 12px;
+  --u: min((100cqw - 2 * var(--pad)) / 22.5, 7.6vh);
+  position: relative;
+  width: calc(var(--u) * 22.5 + 2 * var(--pad));
+  margin-inline: auto;
+  padding: var(--pad);
+  border-radius: var(--r-l);
+  background: linear-gradient(
+    light-dark(#c9d1cf, #0c0f10),
+    light-dark(#b7c1be, #090b0c) 40%,
+    light-dark(#aeb9b6, #0b0e0f)
+  );
+  box-shadow:
+    inset 0 0 0 1px light-dark(rgb(255 255 255 / 0.35), rgb(255 255 255 / 0.05)),
+    inset 0 1px 0 light-dark(rgb(255 255 255 / 0.8), rgb(255 255 255 / 0.09)),
+    inset 0 -10px 20px light-dark(rgb(30 60 52 / 0.08), rgb(0 0 0 / 0.4)),
+    0 0 0 1px light-dark(rgb(30 60 52 / 0.22), #000),
+    0 14px 30px -12px light-dark(rgb(20 44 38 / 0.35), rgb(0 0 0 / 0.7));
 }
 .board-keys {
-  --pad: 10px;
-  --u: calc((100cqw - 2 * var(--pad)) / var(--cols));
   position: relative;
-  height: calc(var(--u) * var(--rows) + 2 * var(--pad));
-}
-.key {
-  --gap: 2px;
-  --face: var(--raised);
-  --edge: light-dark(#b9c3bf, #37413f);
-  position: absolute;
-  left: calc(var(--pad) + var(--u) * var(--x) + var(--gap) / 2);
-  top: calc(var(--pad) + var(--u) * var(--y) + var(--gap) / 2);
-  width: calc(var(--u) * var(--w) - var(--gap));
-  height: calc(var(--u) * var(--h) - var(--gap));
-  padding: 0;
-  border: 1px solid var(--edge);
-  border-bottom-width: 2px;
-  border-radius: clamp(4px, calc(var(--u) * 0.14), 8px);
-  background: var(--face);
-  color: var(--text);
-  overflow: hidden;
+  height: calc(var(--u) * 6.25);
   touch-action: none;
 }
-.key:hover {
-  --face: var(--hover);
+
+.key {
+  --r: clamp(4px, var(--u) * 0.15, 10px);
+  --side: calc(var(--u) * 0.075);
+  --lift: calc(var(--u) * 0.115);
+
+  --face-a: light-dark(#ffffff, #3b4648);
+  --face-b: light-dark(#f1f4f3, #2f393b);
+  --skirt-a: light-dark(#dfe5e3, #2a3335);
+  --skirt-b: light-dark(#c3cdca, #171c1d);
+  --ink: light-dark(#1c2926, #e4ecea);
+  --ink-2: light-dark(#566560, #a9b7b3);
+  --glow: transparent;
+  --pattern: linear-gradient(transparent, transparent);
+
+  position: absolute;
+  isolation: isolate;
+  left: calc(var(--u) * var(--x) + 1px);
+  top: calc(var(--u) * var(--y) + 1px);
+  width: calc(var(--u) * var(--w) - 2px);
+  height: calc(var(--u) * var(--h) - 2px);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r);
+  background: none;
+  color: var(--ink);
+  touch-action: none;
+}
+/* Colorway */
+.key:where([data-tone='mod']) {
+  --face-a: light-dark(#dbe2e0, #2a3335);
+  --face-b: light-dark(#cdd6d3, #212829);
+  --skirt-a: light-dark(#bac5c2, #1d2425);
+  --skirt-b: light-dark(#9fada9, #101415);
+  --ink: light-dark(#24322f, #cdd8d5);
+  --ink-2: light-dark(#475651, #a0afaa);
+}
+.key:where([data-tone='accent']) {
+  --face-a: light-dark(#2f6b57, #1f4d3d);
+  --face-b: light-dark(#255a48, #183e31);
+  --skirt-a: light-dark(#1e4d3d, #143429);
+  --skirt-b: light-dark(#143a2d, #0b2019);
+  --ink: light-dark(#f1fbf7, #cdf3e2);
+  --ink-2: light-dark(#d2ebe1, #a5d3c0);
+}
+/* Contact shadow and light under the cap: only their opacity changes. */
+.key::before,
+.key::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: var(--r);
+  transition: opacity var(--fast) var(--out);
+}
+.key::before {
+  box-shadow:
+    0 1px 1px light-dark(rgb(20 44 38 / 0.4), rgb(0 0 0 / 0.8)),
+    0 3px 5px light-dark(rgb(20 44 38 / 0.28), rgb(0 0 0 / 0.6));
+}
+.key::after {
+  opacity: 0;
+  background: var(--glow);
+  box-shadow: 0 0 calc(var(--u) * 0.22) 1px var(--glow);
+}
+.cap {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  transition: transform 260ms var(--spring);
+}
+.cap:has(> .cap-face) {
+  background: linear-gradient(var(--skirt-a), var(--skirt-b));
+  box-shadow: inset 0 0.5px 0 light-dark(rgb(255 255 255 / 0.7), rgb(255 255 255 / 0.1));
+}
+.cap-face {
+  position: absolute;
+  inset: 1px var(--side) var(--lift);
+  border-radius: calc(var(--r) * 0.85);
+  background: var(--pattern), linear-gradient(var(--face-a), var(--face-b));
+  box-shadow:
+    inset 0 1px 0 light-dark(rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.13)),
+    inset 0 -1px 0 light-dark(rgb(20 44 38 / 0.04), rgb(0 0 0 / 0.12)),
+    0 1px 1px light-dark(rgb(20 44 38 / 0.12), rgb(0 0 0 / 0.25));
+}
+.key:where(:hover) {
+  --face-a: light-dark(#ffffff, #475456);
+  --face-b: light-dark(#ffffff, #394547);
+}
+.key:where([data-tone='mod']:hover) {
+  --face-a: light-dark(#e9eeec, #353f41);
+  --face-b: light-dark(#dde4e2, #2b3436);
+}
+.key:where([data-tone='accent']:hover) {
+  --face-a: light-dark(#387b65, #275e4b);
+  --face-b: light-dark(#2c6854, #1e4c3c);
 }
 .key:focus-visible {
-  z-index: 2;
+  z-index: 4;
+  outline: 2px solid var(--accent-strong);
   outline-offset: 1px;
+}
+
+/* --- print */
+.cap-print {
+  position: absolute;
+  inset: 1px var(--side) var(--lift);
 }
 .key-legend {
   position: absolute;
-  top: 6%;
-  left: clamp(3px, calc(var(--u) * 0.12), 9px);
-  font-size: clamp(10px, calc(var(--u) * 0.31), 19px);
+  top: calc(var(--u) * 0.055);
+  left: calc(var(--u) * 0.11);
+  font-size: clamp(10px, var(--u) * 0.31, 20px);
   font-weight: 500;
-  line-height: 1.1;
+  line-height: 1.15;
   white-space: nowrap;
 }
 .key-legend small {
-  margin-left: 2px;
-  color: var(--muted);
-  font-size: 0.8em;
+  margin-left: calc(var(--u) * 0.06);
+  color: var(--ink-2);
+  font-size: 0.78em;
   font-weight: 400;
 }
-.key-legend[data-long] {
-  font-size: clamp(7.5px, calc(var(--u) * 0.255), 16px);
+.key:is([data-tone='mod'], [data-tone='accent']) .key-legend {
+  font-size: clamp(9.5px, var(--u) * 0.265, 17px);
+}
+.key .key-legend[data-long] {
+  font-size: clamp(8px, var(--u) * 0.235, 15px);
 }
 .key .group-chip {
   position: absolute;
-  top: clamp(2px, calc(var(--u) * 0.07), 5px);
-  right: clamp(2px, calc(var(--u) * 0.07), 5px);
-  min-width: clamp(12px, calc(var(--u) * 0.34), 20px);
-  height: clamp(12px, calc(var(--u) * 0.34), 20px);
-  padding: 0 2px;
-  border-radius: 4px;
-  font-size: clamp(9px, calc(var(--u) * 0.26), 14px);
+  top: 1.5px;
+  right: 1.5px;
+  min-width: clamp(9px, var(--u) * 0.29, 19px);
+  height: clamp(11px, var(--u) * 0.31, 20px);
+  padding: 0;
+  border-radius: clamp(3px, var(--u) * 0.1, 6px);
+  font-size: clamp(8.5px, var(--u) * 0.245, 14px);
 }
 .key-badge {
   position: absolute;
-  inset: auto 0 4%;
-  padding: 0 1px;
+  inset: auto 0 calc(var(--u) * 0.045) calc(var(--u) * 0.08);
   overflow: hidden;
   color: var(--accent);
-  font-size: clamp(9.5px, calc(var(--u) * 0.27), 16px);
+  font-size: clamp(9px, var(--u) * 0.25, 16px);
   font-weight: 600;
-  line-height: 1.1;
-  text-align: center;
-  text-overflow: clip;
+  line-height: 1.15;
+  text-align: left;
   white-space: nowrap;
 }
 .key-badge[data-off] {
-  color: var(--muted);
+  color: var(--ink-2);
   font-weight: 400;
 }
-
-/* --- editing marks */
-.key[data-mark] {
-  --face: var(--accent-soft);
-  --edge: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
-}
-.key[data-mark='from'] {
-  --face: var(--accent);
-  color: var(--on-accent);
-}
-.key[data-mark='from'] :is(small, .key-badge) {
+.key[data-tone='accent'] .key-badge {
   color: inherit;
-}
-
-/* --- simulator states: each one differs in shape as well as color */
-.key[data-held],
-.key-sample[data-held] {
-  --face: var(--hover);
-  --edge: var(--text);
-  box-shadow: inset 0 0 0 1px var(--text);
-}
-.key[data-output],
-.key-sample[data-output] {
-  --face: var(--accent);
-  --edge: var(--accent);
-  color: var(--on-accent);
-}
-.key[data-output] :is(small, .key-badge) {
-  color: inherit;
-}
-.key[data-suppressed],
-.key-sample[data-suppressed] {
-  --edge: var(--warn);
-  border-style: dashed;
-  background: repeating-linear-gradient(
-    135deg,
-    var(--warn-soft) 0 4px,
-    light-dark(#f3d9a4, #4d3a14) 4px 6px
-  );
 }
 .key-pin {
   position: absolute;
-  right: 4px;
-  bottom: 4px;
+  right: calc(var(--u) * 0.1);
+  bottom: calc(var(--u) * 0.1);
   width: 6px;
   height: 6px;
   border-radius: 50%;
   background: currentColor;
 }
 
-/* --- ISO Enter: the box is clipped to an L so it never covers its neighbour */
-.key[data-iso-enter] {
-  border: 0;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 17% 100%, 17% 50.5%, 0 50.5%);
+/* --- groups: tint plus a texture per color, so they differ without color vision */
+.key[data-color] {
+  --face-a: color-mix(in oklab, var(--chip) 20%, light-dark(#ffffff, #3b4648));
+  --face-b: color-mix(in oklab, var(--chip) 24%, light-dark(#f1f4f3, #2a3335));
+  --skirt-a: color-mix(in oklab, var(--chip) 24%, light-dark(#dfe5e3, #222a2c));
+  --skirt-b: color-mix(in oklab, var(--chip) 24%, light-dark(#c3cdca, #131819));
+  --tex: color-mix(in srgb, var(--chip) 11%, transparent);
 }
-.key[data-iso-enter]:focus-visible {
+.key[data-color='0'] {
+  --pattern: repeating-linear-gradient(135deg, var(--tex) 0 1px, transparent 1px 5px);
+}
+.key[data-color='1'] {
+  --pattern: repeating-linear-gradient(0deg, var(--tex) 0 1px, transparent 1px 4px);
+}
+.key[data-color='2'] {
+  --pattern: radial-gradient(circle at 2px 2px, var(--tex) 1px, transparent 1.4px) 0 0 / 5px 5px;
+}
+.key[data-color='3'] {
+  --pattern: repeating-linear-gradient(90deg, var(--tex) 0 1px, transparent 1px 4px);
+}
+.key[data-color='4'] {
+  --pattern: repeating-linear-gradient(45deg, var(--tex) 0 1px, transparent 1px 5px);
+}
+.key[data-color='5'] {
+  --pattern:
+    repeating-linear-gradient(0deg, var(--tex) 0 1px, transparent 1px 6px),
+    repeating-linear-gradient(90deg, var(--tex) 0 1px, transparent 1px 6px);
+}
+
+/* --- a bound key is a lit key */
+.key[data-bound] {
+  --glow: light-dark(#17a673, #46e0a0);
+}
+.key[data-bound]::after {
+  opacity: 0.62;
+}
+.key[data-bound] .key-legend {
+  color: light-dark(#0b5338, #b9f5da);
+}
+.board[data-live] .key[data-bound]::after {
+  opacity: 0.35;
+}
+
+/* --- ends of the connection being shown */
+.key[data-spot]::after {
+  opacity: 1;
+}
+.key[data-spot='from'] {
+  --glow: light-dark(#17a673, #46e0a0);
+}
+.key[data-spot='to'] {
+  --glow: light-dark(#3f86df, #8ec5ff);
+}
+.board[data-dragging] .key[data-spot='from'] .cap {
+  transform: translateY(var(--travel, 2px));
+}
+.board[data-dragging] .key[data-spot='to'] .cap {
+  transform: translateY(-2px);
+}
+.board[data-dragging] {
+  cursor: grabbing;
+}
+
+/* --- editing marks */
+.key[data-mark='from'] {
+  --face-a: light-dark(#0c8258, #5cebb0);
+  --face-b: light-dark(#08704b, #3bd092);
+  --skirt-a: light-dark(#065a3c, #23986a);
+  --skirt-b: light-dark(#04442d, #14694a);
+  --glow: light-dark(#17a673, #46e0a0);
+  --ink: var(--on-accent);
+  --ink-2: var(--on-accent);
+}
+.key[data-mark='to'] {
+  --face-a: light-dark(#2a6ec4, #a9d3ff);
+  --face-b: light-dark(#1d5fb0, #7fb9f5);
+  --skirt-a: light-dark(#164c90, #4e87c2);
+  --skirt-b: light-dark(#0f386c, #2f5f92);
+  --glow: light-dark(#3f86df, #8ec5ff);
+  --ink: var(--on-second);
+  --ink-2: var(--on-second);
+}
+.key[data-mark='member'] {
+  --face-a: color-mix(in oklab, var(--chip) 62%, light-dark(#ffffff, #2a3335));
+  --face-b: color-mix(in oklab, var(--chip) 52%, light-dark(#ffffff, #1d2425));
+  --glow: var(--chip);
+  --skirt-a: color-mix(in oklab, var(--chip) 50%, #1d2425);
+  --skirt-b: color-mix(in oklab, var(--chip) 38%, #131819);
+  --ink: light-dark(#0c1614, #ffffff);
+}
+.key[data-mark]::after {
+  opacity: 0.9;
+}
+.key[data-mark='member'] .cap-face {
+  outline: 1.5px solid var(--ink);
+  outline-offset: -1.5px;
+}
+.key:is([data-mark='from'], [data-mark='to']) :is(.key-badge, .key-legend) {
+  color: inherit;
+}
+.key:is([data-mark='from'], [data-mark='to']) {
+  --pattern: linear-gradient(transparent, transparent);
+}
+
+/* --- pressing: the cap travels down and its shadow tightens */
+.key:active .cap,
+.key[data-held] .cap {
+  transform: translateY(max(2px, var(--u) * 0.06));
+  transition: transform 60ms ease-out;
+}
+.key:active::before,
+.key[data-held]::before {
+  opacity: 0.25;
+}
+
+/* --- simulator: every state has its own shape, not just its own color */
+.key[data-held] {
+  --face-a: light-dark(#e6ebe9, #566467);
+  --face-b: light-dark(#dbe2e0, #4a5759);
+}
+.key[data-held] .cap-face {
+  outline: 1.5px solid var(--ink);
+  outline-offset: -1.5px;
+}
+/* Output without its own key held down: a hologram of the key that would be sent. */
+.key[data-output] {
+  --face-a: light-dark(#d3f1e4, #1f5641);
+  --face-b: light-dark(#bfe9d7, #184535);
+  --skirt-a: light-dark(#8fd0b5, #16402f);
+  --skirt-b: light-dark(#6cb899, #0c261c);
+  --glow: light-dark(#17a673, #46e0a0);
+  --ink: light-dark(#043b27, #d9fbec);
+  --ink-2: light-dark(#0b5338, #a9e8cb);
+}
+.key[data-output] .cap-face {
+  outline: 1.5px solid var(--accent);
+  outline-offset: -1.5px;
+}
+.key[data-output]:not([data-held]) .cap {
+  transform: translateY(-2px);
+}
+.key[data-output][data-held] {
+  --face-a: light-dark(#0c8258, #62efb5);
+  --face-b: light-dark(#08704b, #3fd698);
+  --skirt-a: light-dark(#065a3c, #23986a);
+  --skirt-b: light-dark(#04442d, #14694a);
+  --ink: var(--on-accent);
+  --ink-2: var(--on-accent);
+  --pattern: linear-gradient(transparent, transparent);
+}
+.key[data-output][data-held] .cap-face {
   outline: none;
 }
-.key-shape {
+.board[data-live] .key[data-output]::after {
+  opacity: 1;
+}
+.key[data-output] :is(.key-badge, .key-legend) {
+  color: inherit;
+}
+.key[data-suppressed] {
+  --face-a: light-dark(#ece4d2, #35321f);
+  --face-b: light-dark(#e6dcc5, #2c2919);
+  --skirt-a: light-dark(#cdbf9f, #2a2615);
+  --skirt-b: light-dark(#b5a67f, #17150b);
+  --ink: light-dark(#4d3a10, #e6d6ae);
+  --ink-2: var(--ink);
+  --pattern: repeating-linear-gradient(
+    135deg,
+    light-dark(rgb(131 80 0 / 0.3), rgb(243 189 94 / 0.3)) 0 2px,
+    transparent 2px 6px
+  );
+}
+.key[data-suppressed] .cap-face {
+  outline: 1.5px dashed var(--warn);
+  outline-offset: -1.5px;
+}
+/* A quick ring of light when output starts. */
+.bloom {
+  position: absolute;
+  z-index: -1;
+  inset: -2px;
+  border: 2px solid light-dark(#17a673, #46e0a0);
+  border-radius: calc(var(--r) * 1.3);
+  opacity: 0;
+  animation: bloom 420ms var(--out);
+}
+@keyframes bloom {
+  from {
+    opacity: 0.9;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.55);
+  }
+}
+.key:has(.bloom) {
+  z-index: 3;
+}
+
+/* --- ISO Enter: only the L itself takes the pointer, so it never covers its neighbour */
+.key:has(.enter-cap) {
+  pointer-events: none;
+}
+.key:has(.enter-cap)::before,
+.key:has(.enter-cap)::after {
+  display: none;
+}
+.enter-cap {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 2px 2px light-dark(rgb(20 44 38 / 0.35), rgb(0 0 0 / 0.6)))
+    drop-shadow(0 0 calc(var(--u) * 0.12) var(--glow));
 }
-.key-shape path {
-  fill: var(--face);
-  stroke: var(--edge);
-  stroke-width: 1.25;
+.enter-skirt {
+  fill: var(--skirt-b);
+  pointer-events: auto;
+}
+.enter-face {
+  pointer-events: auto;
+}
+.face-top {
+  stop-color: var(--face-a);
+}
+.face-bottom {
+  stop-color: var(--face-b);
+}
+.key:is([data-held], [data-output], [data-suppressed], [data-mark='member']) .enter-face {
+  stroke: var(--ink);
+  stroke-width: 1.5;
   vector-effect: non-scaling-stroke;
 }
-.key:is([data-mark], [data-held], [data-suppressed]) .key-shape path {
-  stroke-width: 2.5;
-}
-.key[data-suppressed] .key-shape path {
-  fill: var(--warn-soft);
+.key[data-suppressed] .enter-face {
+  stroke: var(--warn);
   stroke-dasharray: 4 3;
 }
-.key[data-iso-enter]:focus-visible .key-shape path {
-  stroke: var(--accent);
-  stroke-width: 5;
+.key:has(.enter-cap) .key-badge {
+  left: 24%;
 }
-.key[data-iso-enter] .key-legend {
-  top: 4%;
+.key:has(.enter-cap):focus-visible {
+  outline: none;
 }
-.key[data-iso-enter] .key-badge {
-  left: 17%;
+.key:has(.enter-cap):focus-visible .enter-skirt {
+  stroke: var(--accent-strong);
+  stroke-width: 4;
+  vector-effect: non-scaling-stroke;
 }
 
+/* --- connections */
+.arcs {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.arc path {
+  fill: none;
+}
+.arc-line,
+.arc-halo {
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+}
+.arc-line {
+  stroke-width: 0.065;
+  animation: draw 320ms var(--out) backwards;
+}
+.arc-halo {
+  stroke: light-dark(rgb(255 255 255 / 0.85), rgb(6 9 9 / 0.75));
+  stroke-width: 0.17;
+  animation: draw 320ms var(--out) backwards;
+}
+.stop-from {
+  stop-color: light-dark(#0a7d54, #46e0a0);
+}
+.stop-to {
+  stop-color: light-dark(#1d5fb0, #8ec5ff);
+}
+.arc-start {
+  fill: light-dark(#0a7d54, #46e0a0);
+  stroke: light-dark(#ffffff, #0a0e0e);
+  stroke-width: 0.045;
+}
+.arc path.arc-tip {
+  fill: light-dark(#1d5fb0, #8ec5ff);
+  stroke: light-dark(#ffffff, #0a0e0e);
+  stroke-width: 0.04;
+  paint-order: stroke;
+  animation: fade 120ms 200ms backwards;
+}
+.arc[data-off] .arc-line {
+  stroke-dasharray: 0.035 0.035;
+  animation: fade var(--mid) backwards;
+}
+.arc[data-live] * {
+  animation: none;
+}
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* --- the small display above the number pad; dark glass in both themes */
+.oled {
+  position: absolute;
+  left: calc(var(--pad) + var(--u) * 18.5 + 1px);
+  top: calc(var(--pad) - 1px);
+  display: grid;
+  align-content: center;
+  width: calc(var(--u) * 4 - 2px);
+  height: calc(var(--u) * 1.06);
+  padding: 0 calc(var(--u) * 0.2);
+  border-radius: calc(var(--u) * 0.15);
+  background:
+    linear-gradient(115deg, rgb(255 255 255 / 0.06) 0 34%, transparent 34.5%),
+    linear-gradient(#0a1210, #060a09);
+  box-shadow:
+    inset 0 0 0 1px rgb(150 230 195 / 0.12),
+    inset 0 1px 4px #000,
+    0 1px 0 light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.06));
+  color: #7ff0bf;
+  font-size: clamp(10px, var(--u) * 0.285, 17px);
+  line-height: 1.32;
+  white-space: nowrap;
+}
+.oled > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.oled-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: #8fb5a6;
+  font-family: var(--mono);
+  font-size: 0.86em;
+}
+.oled-side {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.oled-main {
+  font-weight: 600;
+}
+
+/* --- first load: the board lights up from left to right */
+:root[data-intro] .key .cap {
+  animation: key-in 420ms calc(var(--x) * 18ms + var(--y) * 14ms) var(--spring) backwards;
+}
+:root[data-intro] .oled {
+  animation: fade 300ms 500ms backwards;
+}
+@keyframes key-in {
+  from {
+    opacity: 0;
+    transform: translateY(-7px);
+  }
+}
+
+/* --- legend of the states */
 .key-sample {
-  width: 18px;
-  height: 18px;
-  border: 1px solid var(--edge);
-  border-radius: 4px;
-  background: var(--face);
+  position: relative;
+  width: 17px;
+  height: 17px;
+  border-radius: 5px;
+  background: light-dark(#e6ebe9, #4a5759);
+}
+.key-sample[data-held] {
+  box-shadow: inset 0 0 0 1.5px var(--text);
+}
+.key-sample[data-output] {
+  background: var(--accent);
+  box-shadow: 0 0 8px light-dark(transparent, rgb(70 224 160 / 0.6));
+}
+.key-sample[data-suppressed] {
+  border: 1.5px dashed var(--warn);
+  background: repeating-linear-gradient(
+    135deg,
+    light-dark(rgb(131 80 0 / 0.35), rgb(243 189 94 / 0.4)) 0 2px,
+    transparent 2px 5px
+  );
 }
 .legend {
   display: flex;
@@ -193,14 +603,37 @@
   gap: 7px;
 }
 
+/* --- thumbnail */
+.mini-board {
+  display: block;
+  width: 100%;
+  padding: 7px;
+  border-radius: 8px;
+  background: light-dark(#b9c4c1, #0b0e0f);
+}
+.mini-board rect {
+  fill: light-dark(#f4f7f6, #2c3638);
+}
+.mini-board rect[data-color] {
+  fill: color-mix(in oklab, var(--chip) 64%, light-dark(#ffffff, #2c3638));
+}
+.mini-board rect[data-bound] {
+  fill: light-dark(#0a8a5c, #46e0a0);
+}
+
 @media (forced-colors: active) {
-  .key[data-mark],
-  .key[data-held] {
+  .key {
+    border: 1px solid ButtonText;
+  }
+  .key:is([data-mark], [data-held]) {
     border: 3px solid Highlight;
   }
   .key[data-output] {
     forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;
+  }
+  .key[data-suppressed] {
+    border-style: dashed;
   }
 }

@@ -1,12 +1,21 @@
-import { Eraser, FlaskConical, Play, Square } from 'lucide-react';
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  ArrowDownToLine,
+  ArrowRight,
+  ArrowUpFromLine,
+  Eraser,
+  Play,
+  Radio,
+  Square,
+} from 'lucide-react';
+import { memo, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useStore } from 'zustand';
 import { Keyboard } from '../components/Keyboard';
 import { Button, Notice } from '../components/ui';
 import { activeProfile, RESOLUTIONS } from '../domain/config';
-import { isSupportedCode, keyName } from '../domain/keyboard';
+import { isSupportedCode, keyName, type BoardLayout } from '../domain/keyboard';
 import { SCENARIOS } from '../domain/scenarios';
-import type { KeyCode, Layout, Profile } from '../domain/types';
+import type { KeyCode, Profile } from '../domain/types';
+import { useLayout } from '../hooks/useLayout';
 import { useApp } from '../state/store';
 import {
   createTestSession,
@@ -20,7 +29,8 @@ const ESCAPE_TWICE_MS = 700;
 export function TestView() {
   const backend = useApp((s) => s.backend);
   const announce = useApp((s) => s.announce);
-  const layout = useApp((s) => s.config.settings.layout);
+  const notify = useApp((s) => s.notify);
+  const layout = useLayout();
   const profile = useApp((s) => activeProfile(s.config));
   const engineRunning = useApp((s) => s.engine?.state === 'running');
   const stopEngine = useApp((s) => s.stopEngine);
@@ -83,14 +93,29 @@ export function TestView() {
         onBlur={(e) => {
           if (!capturing || e.currentTarget.contains(e.relatedTarget)) return;
           session.stop();
-          announce('Test stopped because the window or test area lost focus');
+          notify('Test stopped because the window or test area lost focus');
         }}
       >
+        <Keyboard
+          layout={layout}
+          profile={state.profile}
+          label="Keyboard, press keys to simulate them"
+          hint="Use the arrow keys to move between keys. Hold Enter to press a key, Shift+Enter keeps it held."
+          live={{
+            held: state.held,
+            latched: state.latched,
+            output: state.result.logicalDown,
+            suppressed: state.result.suppressed,
+          }}
+          onPress={(code) => session.press(code, 'board')}
+          onRelease={session.release}
+          onLatch={session.toggleLatch}
+        />
         <div className="test-controls">
           <Button
             ref={startButton}
             variant={capturing ? 'danger' : 'primary'}
-            icon={capturing ? Square : FlaskConical}
+            icon={capturing ? Square : Radio}
             disabled={engineRunning}
             onClick={capturing ? stop : start}
           >
@@ -125,11 +150,24 @@ export function TestView() {
             </Button>
           )}
         </div>
-        <p className="hint" id="test-hint">
-          {state.mode === 'playing'
-            ? `Playing: ${scenario?.description}${state.isSample ? ' Uses a sample setup, because this profile has no matching keys.' : ''}`
-            : 'Click a key on the board to press it. Shift-click keeps it held.'}
-        </p>
+        <div className="test-foot">
+          <p className="hint">
+            {state.mode === 'playing'
+              ? `Playing: ${scenario?.description}${state.isSample ? ' Uses a sample setup, because this profile has no matching keys.' : ''}`
+              : 'Click a key to press it. Shift-click keeps it held.'}
+          </p>
+          <ul className="legend" aria-label="Key states">
+            <li>
+              <span className="key-sample" data-held /> Pressed
+            </li>
+            <li>
+              <span className="key-sample" data-output /> Output active
+            </li>
+            <li>
+              <span className="key-sample" data-suppressed /> Suppressed by its group
+            </li>
+          </ul>
+        </div>
         {engineRunning && (
           <Notice
             tone="warning"
@@ -139,32 +177,6 @@ export function TestView() {
             keyboard. The board and scenarios still work.
           </Notice>
         )}
-        <Keyboard
-          layout={layout}
-          profile={state.profile}
-          label="Keyboard, press keys to simulate them"
-          hint="Use the arrow keys to move between keys. Hold Enter to press a key, Shift+Enter keeps it held."
-          live={{
-            held: state.held,
-            latched: state.latched,
-            output: state.result.logicalDown,
-            suppressed: state.result.suppressed,
-          }}
-          onPress={(code) => session.press(code, 'board')}
-          onRelease={session.release}
-          onLatch={session.toggleLatch}
-        />
-        <ul className="legend" aria-label="Key states">
-          <li>
-            <span className="key-sample" data-held /> Pressed
-          </li>
-          <li>
-            <span className="key-sample" data-output /> Output active
-          </li>
-          <li>
-            <span className="key-sample" data-suppressed /> Suppressed by its group
-          </li>
-        </ul>
       </div>
       {state.error && <Notice tone="error">{state.error}</Notice>}
 
@@ -178,7 +190,7 @@ export function TestView() {
 
 interface PanelProps {
   session: TestSession;
-  layout: Layout;
+  layout: BoardLayout;
 }
 
 function ResultPanel({ session, layout }: PanelProps) {
@@ -188,8 +200,8 @@ function ResultPanel({ session, layout }: PanelProps) {
       <h2 id="result-title">Right now</h2>
       <dl className="result card">
         <KeyRow label="Pressed" keys={held} layout={layout} />
-        <KeyRow label="Output" keys={result.logicalDown} layout={layout} />
-        <KeyRow label="Suppressed" keys={result.suppressed} layout={layout} />
+        <KeyRow kind="output" label="Output" keys={result.logicalDown} layout={layout} />
+        <KeyRow kind="suppressed" label="Suppressed" keys={result.suppressed} layout={layout} />
         <dt>Conflicts</dt>
         <dd>
           {result.conflicts.length === 0 && <span className="muted">None</span>}
@@ -205,7 +217,7 @@ function ResultPanel({ session, layout }: PanelProps) {
 function Conflict(p: {
   conflict: HistoryRow['conflicts'][number];
   profile: Profile;
-  layout: Layout;
+  layout: BoardLayout;
 }) {
   const i = p.profile.groups.findIndex((g) => g.id === p.conflict.groupId);
   const group = p.profile.groups[i];
@@ -222,11 +234,21 @@ function Conflict(p: {
   );
 }
 
-function KeyRow({ label, keys, layout }: { label: string; keys: KeyCode[]; layout: Layout }) {
+function KeyRow({
+  label,
+  kind,
+  keys,
+  layout,
+}: {
+  label: string;
+  kind?: string;
+  keys: KeyCode[];
+  layout: BoardLayout;
+}) {
   return (
     <>
       <dt>{label}</dt>
-      <dd>
+      <dd data-kind={kind}>
         {keys.length === 0 && <span className="muted">None</span>}
         {keys.map((k) => (
           <kbd key={k} className="keycap">
@@ -241,11 +263,6 @@ function KeyRow({ label, keys, layout }: { label: string; keys: KeyCode[]; layou
 function HistoryPanel({ session, layout }: PanelProps) {
   const history = useStore(session.store, (s) => s.history);
   const total = useStore(session.store, (s) => s.total);
-  const outputText = (row: HistoryRow) => {
-    if (row.outputs.length > 0)
-      return row.outputs.map((o) => `${keyName(o.code, layout)} ${o.down ? '↓' : '↑'}`).join('  ');
-    return row.down ? 'Suppressed' : 'No change';
-  };
   return (
     <section aria-labelledby="history-title">
       <div className="section-head">
@@ -260,37 +277,68 @@ function HistoryPanel({ session, layout }: PanelProps) {
         </Button>
       </div>
       {history.length === 0 ? (
-        <p className="empty">
-          Kept in memory only, up to {INPUT_HISTORY_LIMIT} entries. Cleared when you leave this
-          view.
-        </p>
+        <div className="card history-empty">
+          <p className="empty-title">Nothing recorded</p>
+          <p className="muted">
+            Start a test, click a key or play a scenario. Kept in memory only, up to{' '}
+            {INPUT_HISTORY_LIMIT} entries, and cleared when you leave this view.
+          </p>
+        </div>
       ) : (
         <div className="history" role="region" aria-labelledby="history-title" tabIndex={0}>
-          <table className="table">
-            <thead>
-              <tr>
-                <th scope="col">Time</th>
-                <th scope="col">Input</th>
-                <th scope="col">Output</th>
-              </tr>
-            </thead>
-            <tbody>
-              {history.map((row) => (
-                <tr key={row.n}>
-                  <td className="num">{(row.tMs / 1000).toFixed(3)} s</td>
-                  <td>
-                    {keyName(row.code, layout)} {row.down ? '↓' : '↑'}
-                    <span className="sr-only">{row.down ? 'pressed' : 'released'}</span>
-                  </td>
-                  <td className={row.outputs.length === 0 ? 'muted' : undefined}>
-                    {outputText(row)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <ol>
+            {history.map((row, i) => (
+              <HistoryItem key={row.n} row={row} previous={history[i + 1]} layout={layout} />
+            ))}
+          </ol>
         </div>
       )}
     </section>
   );
 }
+
+const Direction = ({ down }: { down: boolean }) => {
+  const Icon = down ? ArrowDownToLine : ArrowUpFromLine;
+  return (
+    <span className="direction" data-down={down || undefined}>
+      <Icon size={12} strokeWidth={2.25} aria-hidden />
+      <span className="sr-only">{down ? 'pressed' : 'released'}</span>
+    </span>
+  );
+};
+
+/** Time since the entry before, which is what matters for overlaps. */
+function sinceText(row: HistoryRow, previous: HistoryRow | undefined): string {
+  if (!previous) return 'start';
+  const ms = row.tMs - previous.tMs;
+  return ms < 1000 ? `+${ms} ms` : `+${(ms / 1000).toFixed(ms < 10_000 ? 2 : 0)} s`;
+}
+
+const HistoryItem = memo(function HistoryItem(p: {
+  row: HistoryRow;
+  previous: HistoryRow | undefined;
+  layout: BoardLayout;
+}) {
+  const { row, layout } = p;
+  return (
+    <li className="event" data-down={row.down || undefined}>
+      <time className="num">{sinceText(row, p.previous)}</time>
+      <span className="event-in">
+        <Direction down={row.down} />
+        {keyName(row.code, layout)}
+      </span>
+      <ArrowRight className="pair-arrow" size={13} aria-hidden />
+      <span className="event-out">
+        {row.outputs.map((o, i) => (
+          <span key={i} className="event-key">
+            <Direction down={o.down} />
+            {keyName(o.code, layout)}
+          </span>
+        ))}
+        {row.outputs.length === 0 && (
+          <span className="muted">{row.down ? 'Suppressed' : 'No change'}</span>
+        )}
+      </span>
+    </li>
+  );
+});

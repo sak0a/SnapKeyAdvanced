@@ -1,10 +1,12 @@
-import { Check, Plus, Trash2, X } from 'lucide-react';
+import { Check, FlaskConical, Plus, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { Keyboard, type KeyMark } from '../components/Keyboard';
-import { Button, IconButton, NameField, Notice, Segmented } from '../components/ui';
+import { Button, Empty, IconButton, NameField, Segmented } from '../components/ui';
 import { activeProfile, newId, RESOLUTIONS, uniqueName, withActiveProfile } from '../domain/config';
 import { keyName } from '../domain/keyboard';
 import { LIMITS, type KeyCode, type KeyGroup, type Resolution } from '../domain/types';
+import { useLayout } from '../hooks/useLayout';
+import { useListMotion } from '../motion/motion';
 import { useApp } from '../state/store';
 
 const COLORS = ['Blue', 'Orange', 'Violet', 'Teal', 'Pink', 'Yellow'];
@@ -13,7 +15,8 @@ export function GroupsView() {
   const config = useApp((s) => s.config);
   const mutate = useApp((s) => s.mutate);
   const announce = useApp((s) => s.announce);
-  const { layout } = config.settings;
+  const layout = useLayout();
+  const list = useListMotion<HTMLUListElement>();
   const profile = activeProfile(config);
 
   const [selectedId, setSelectedId] = useState(profile.groups[0]?.id ?? null);
@@ -96,21 +99,26 @@ export function GroupsView() {
 
   return (
     <div className="view">
-      <Notice>
-        <strong>Simulator only.</strong> Groups are evaluated in the Test bench and are never
-        applied to live input.
-      </Notice>
       <Keyboard
         layout={layout}
         profile={profile}
         label={group ? `Keyboard, choose keys for ${group.name}` : 'Keyboard'}
         hint="Use the arrow keys to move between keys and Enter to add or remove one."
         marks={marks}
+        markColor={group?.color}
         onPick={toggleKey}
       />
-      {error && (
-        <p className="field-error" role="alert">
+      {error ? (
+        <p className="board-note field-error" role="alert">
           {error}
+        </p>
+      ) : (
+        <p className="board-note">
+          <FlaskConical size={14} aria-hidden />
+          <span>
+            <strong>Simulator only.</strong> Groups are evaluated in the Test bench and are never
+            applied to live input.
+          </span>
         </p>
       )}
 
@@ -130,11 +138,13 @@ export function GroupsView() {
             </Button>
           </div>
           {profile.groups.length === 0 && !draft && (
-            <p className="empty">No groups in this profile.</p>
+            <Empty title="No groups in this profile">
+              Group opposing keys, such as left and right, to see in the test bench which one wins.
+            </Empty>
           )}
-          <ul className="select-list">
+          <ul ref={list} className="select-list" aria-labelledby="groups-title">
             {profile.groups.map((g, i) => (
-              <li key={g.id}>
+              <li key={g.id} data-flip={g.id}>
                 <button
                   type="button"
                   aria-pressed={!draft && g.id === saved?.id}
@@ -148,7 +158,13 @@ export function GroupsView() {
                     {i + 1}
                   </span>
                   <span className="grow">{g.name}</span>
-                  <span className="muted">{g.keys.map((k) => keyName(k, layout)).join(', ')}</span>
+                  <span className="mini-caps">
+                    {g.keys.map((k) => (
+                      <kbd key={k} className="keycap">
+                        {keyName(k, layout)}
+                      </kbd>
+                    ))}
+                  </span>
                 </button>
               </li>
             ))}
@@ -156,10 +172,13 @@ export function GroupsView() {
         </section>
 
         {group && (
-          <section className="card form" aria-label={draft ? 'New group' : `Group ${group.name}`}>
+          <section
+            key={group.id}
+            className="card form"
+            aria-label={draft ? 'New group' : `Group ${group.name}`}
+          >
             <div className="name-row">
               <div className="grow">
-                {' '}
                 <NameField
                   key={group.id}
                   label="Name"

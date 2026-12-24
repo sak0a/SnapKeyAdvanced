@@ -2,7 +2,7 @@
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use snapkey_core::effective_remaps;
+use snapkey_core::{effective_remaps, LayoutSetting};
 use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent};
 
 use crate::commands;
@@ -48,6 +48,7 @@ pub fn run() {
             commands::system_remap_apply,
             commands::system_remap_clear,
             commands::open_config_folder,
+            commands::detect_keyboard_layout,
         ])
         .setup(|app| {
             setup(app.handle())?;
@@ -83,7 +84,7 @@ fn setup(app: &AppHandle) -> tauri::Result<()> {
     let mut store = ConfigStore::new(
         &app.path().app_config_dir()?,
         legacy_config,
-        layout::detect(),
+        layout::resolve(LayoutSetting::Auto),
     );
     // A failure is reported by `load_config`, which tries again.
     let loaded = store.load().is_ok();

@@ -26,7 +26,7 @@ interface.
   disabled.
 - **Test bench** (offline simulator) for key groups: opposing keys resolved as last input, first
   input, or neutral.
-- **Layouts:** QWERTY, QWERTZ and AZERTY legends.
+- **Layouts:** the active Windows keyboard layout is detected automatically and its legends are shown (any layout); QWERTY, QWERTZ and AZERTY can also be chosen manually.
 - **Profiles:** up to 32, with one active.
 - **Import and export** of configuration, including **migration from v3**.
 - **System tray** control and **single instance**.

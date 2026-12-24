@@ -1,23 +1,43 @@
-import { Copy } from 'lucide-react';
+import { Copy, HardDrive, Keyboard, MemoryStick, ScanEye, WifiOff } from 'lucide-react';
 import { Button } from '../components/ui';
 import { useApp } from '../state/store';
 
 const REPOSITORY = 'https://github.com/sak0a/SnapKeyAdvanced';
 const PLATFORMS = { windows: 'Windows', linux: 'Linux', macos: 'macOS' };
 
+const FACTS = [
+  { icon: WifiOff, title: 'Offline', text: 'No network access, no telemetry and no account.' },
+  { icon: Keyboard, title: 'No typing log', text: 'What you type is never stored or logged.' },
+  {
+    icon: ScanEye,
+    title: 'Tests are opt-in',
+    text: 'The test bench reads keys only after you start a test, and only in its own window.',
+  },
+  {
+    icon: MemoryStick,
+    title: 'Gone when you quit',
+    text: 'Test history and timing counters stay in memory.',
+  },
+  {
+    icon: HardDrive,
+    title: 'Stays here',
+    text: 'Your configuration is saved only on this computer.',
+  },
+];
+
 export function AboutView() {
   const info = useApp((s) => s.appInfo);
-  const announce = useApp((s) => s.announce);
+  const notify = useApp((s) => s.notify);
   if (!info) return null;
   const copy = () =>
     navigator.clipboard.writeText(REPOSITORY).then(
-      () => announce('Link copied'),
-      () => announce('Copying is blocked. Select the link text instead.'),
+      () => notify('Link copied'),
+      () => notify('Copying is blocked. Select the link text instead.'),
     );
   return (
     <div className="view">
-      <section className="card about">
-        <img src="/appicon.png" alt="" width={64} height={64} />
+      <section className="about">
+        <img src="/appicon.png" alt="" width={76} height={76} />
         <div>
           <h2>{info.name}</h2>
           <p className="muted">
@@ -27,17 +47,15 @@ export function AboutView() {
       </section>
       <section aria-labelledby="privacy-title">
         <h2 id="privacy-title">Privacy</h2>
-        <div className="card">
-          <ul className="plain-list">
-            <li>No network access, no telemetry and no account.</li>
-            <li>What you type is never stored or logged.</li>
-            <li>
-              The test bench reads keys only after you start a test, and only in its own window.
+        <ul className="facts">
+          {FACTS.map(({ icon: Icon, title, text }) => (
+            <li key={title}>
+              <Icon size={18} strokeWidth={1.75} aria-hidden />
+              <h3>{title}</h3>
+              <p>{text}</p>
             </li>
-            <li>Test history and timing counters stay in memory and are gone when you quit.</li>
-            <li>Your configuration is saved only on this computer.</li>
-          </ul>
-        </div>
+          ))}
+        </ul>
       </section>
       <section aria-labelledby="details-title">
         <h2 id="details-title">Details</h2>

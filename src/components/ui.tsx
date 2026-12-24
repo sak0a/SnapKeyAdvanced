@@ -1,15 +1,7 @@
-import { CircleAlert, Info, TriangleAlert, X, type LucideIcon } from 'lucide-react';
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type ComponentProps,
-  type KeyboardEvent,
-  type ReactNode,
-} from 'react';
-import { keyName } from '../domain/keyboard';
-import { LIMITS, type KeyCode, type Layout, type ValidationError } from '../domain/types';
+import { CircleAlert, Info, TriangleAlert, type LucideIcon } from 'lucide-react';
+import { useId, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { LIMITS, type ValidationError } from '../domain/types';
+import { useSlidingMarker } from '../motion/motion';
 
 interface ButtonProps extends ComponentProps<'button'> {
   variant?: 'default' | 'primary' | 'danger' | 'ghost';
@@ -28,11 +20,24 @@ export function Button({ variant = 'default', icon: Icon, children, ...rest }: B
 interface IconButtonProps extends ComponentProps<'button'> {
   icon: LucideIcon;
   label: string;
+  /** Tooltip text when it says more than the label. */
+  tip?: string;
+  /** Shortcut shown in the tooltip, e.g. "Ctrl+Z". */
+  keys?: string;
 }
 
-export function IconButton({ icon: Icon, label, ...rest }: IconButtonProps) {
+export function IconButton({ icon: Icon, label, tip, keys, ...rest }: IconButtonProps) {
   return (
-    <button type="button" className="icon-btn" aria-label={label} title={label} {...rest}>
+    <button
+      type="button"
+      className="icon-btn"
+      aria-label={label}
+      aria-description={tip}
+      aria-keyshortcuts={keys?.replace('Ctrl', 'Control')}
+      data-tip={tip ?? label}
+      data-tip-keys={keys}
+      {...rest}
+    >
       <Icon size={16} aria-hidden />
     </button>
   );
@@ -80,7 +85,7 @@ export function Switch({
 interface SegmentedProps<T extends string> {
   legend: string;
   value: T;
-  options: { value: T; label: string }[];
+  options: { value: T; label: string; icon?: LucideIcon }[];
   onChange: (value: T) => void;
 }
 
@@ -92,10 +97,13 @@ export function Segmented<T extends string>({
   onChange,
 }: SegmentedProps<T>) {
   const name = useId();
+  const root = useRef<HTMLFieldSetElement>(null);
+  useSlidingMarker(root, 'label:has(:checked)', `${value} ${options.map((o) => o.label).join()}`);
   return (
-    <fieldset className="segmented">
+    <fieldset ref={root} className="segmented">
       <legend className="sr-only">{legend}</legend>
-      {options.map((o) => (
+      <span className="segmented-thumb" aria-hidden />
+      {options.map(({ icon: Icon, ...o }) => (
         <label key={o.value}>
           <input
             type="radio"
@@ -103,7 +111,10 @@ export function Segmented<T extends string>({
             checked={o.value === value}
             onChange={() => onChange(o.value)}
           />
-          <span>{o.label}</span>
+          <span>
+            {Icon && <Icon size={14} aria-hidden />}
+            {o.label}
+          </span>
         </label>
       ))}
     </fieldset>
@@ -131,21 +142,6 @@ export function Notice({
   );
 }
 
-export function KeyCap({ code, layout }: { code: KeyCode; layout: Layout }) {
-  return <kbd className="keycap">{keyName(code, layout)}</kbd>;
-}
-
-export function KeyPair({ from, to, layout }: { from: KeyCode; to: KeyCode; layout: Layout }) {
-  return (
-    <span className="key-pair">
-      <KeyCap code={from} layout={layout} />
-      <span aria-hidden>→</span>
-      <span className="sr-only">acts as</span>
-      <KeyCap code={to} layout={layout} />
-    </span>
-  );
-}
-
 export function ErrorList({ errors }: { errors: ValidationError[] }) {
   return (
     <ul className="error-list">
@@ -156,101 +152,6 @@ export function ErrorList({ errors }: { errors: ValidationError[] }) {
         </li>
       ))}
     </ul>
-  );
-}
-
-const FOCUSABLE =
-  'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]';
-
-interface DialogProps {
-  title: string;
-  onClose: () => void;
-  children: ReactNode;
-  footer: ReactNode;
-  wide?: boolean;
-}
-
-/** Modal on top of the native <dialog>: inert background, Escape, focus return. */
-export function Dialog({ title, onClose, children, footer, wide }: DialogProps) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
-
-  useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
-    const dialog = ref.current;
-    dialog?.showModal();
-    return () => {
-      dialog?.close();
-      if (opener?.isConnected) opener.focus();
-      else document.getElementById('main')?.focus();
-    };
-  }, []);
-
-  // Keep Tab inside the dialog instead of letting it leave for the browser frame.
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (event.code !== 'Tab') return;
-    const items = [...(ref.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])];
-    const edge = event.shiftKey ? items[0] : items.at(-1);
-    if (document.activeElement !== edge && document.activeElement !== ref.current) return;
-    event.preventDefault();
-    (event.shiftKey ? items.at(-1) : items[0])?.focus();
-  };
-
-  return (
-    <dialog
-      ref={ref}
-      className="dialog"
-      data-wide={wide || undefined}
-      aria-labelledby={titleId}
-      onKeyDown={onKeyDown}
-      onCancel={(e) => {
-        e.preventDefault();
-        onClose();
-      }}
-    >
-      <header>
-        <h2 id={titleId}>{title}</h2>
-        <IconButton icon={X} label="Close" onClick={onClose} />
-      </header>
-      <div className="dialog-body">{children}</div>
-      <footer>{footer}</footer>
-    </dialog>
-  );
-}
-
-interface ConfirmProps {
-  title: string;
-  confirmLabel: string;
-  danger?: boolean;
-  onConfirm: () => void;
-  onClose: () => void;
-  children: ReactNode;
-}
-
-export function ConfirmDialog(p: ConfirmProps) {
-  return (
-    <Dialog
-      title={p.title}
-      onClose={p.onClose}
-      footer={
-        <>
-          <Button onClick={p.onClose} autoFocus>
-            Cancel
-          </Button>
-          <Button
-            variant={p.danger ? 'danger' : 'primary'}
-            onClick={() => {
-              p.onConfirm();
-              p.onClose();
-            }}
-          >
-            {p.confirmLabel}
-          </Button>
-        </>
-      }
-    >
-      {p.children}
-    </Dialog>
   );
 }
 
@@ -320,6 +221,23 @@ export function NameField({
           </p>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Empty state: what goes here and the one thing to do about it. */
+export function Empty(p: { title: string; children: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="empty-state">
+      <span className="empty-art" aria-hidden>
+        <i />
+        <i />
+      </span>
+      <div className="grow">
+        <p className="empty-title">{p.title}</p>
+        <p className="muted">{p.children}</p>
+      </div>
+      {p.action}
     </div>
   );
 }

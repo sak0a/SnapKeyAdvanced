@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { errorMessage } from '../backend/types';
 import type { ImportResult, Layout } from '../domain/types';
+import { useLayout } from '../hooks/useLayout';
 import { useApp } from '../state/store';
 import { MigrationDetails } from './MigrationDetails';
-import { Button, Dialog, ErrorList, Notice, Segmented } from './ui';
+import { Dialog } from './Dialog';
+import { Button, ErrorList, Notice, Segmented } from './ui';
 
 interface Props {
   /** Result of the file dialog, or null to start with the paste step. */
@@ -16,10 +18,10 @@ export function ImportDialog({ initial, onClose }: Props) {
   const backend = useApp((s) => s.backend);
   const mutate = useApp((s) => s.mutate);
   const live = useApp((s) => s.engine?.state === 'running');
-  const currentLayout = useApp((s) => s.config.settings.layout);
+  const { family } = useLayout();
   const [result, setResult] = useState(initial);
   const [text, setText] = useState('');
-  const [layout, setLayout] = useState<Layout>(currentLayout);
+  const [layout, setLayout] = useState<Layout>(family);
 
   const check = async () => {
     try {

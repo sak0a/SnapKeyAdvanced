@@ -97,7 +97,6 @@ function migrate(doc: Record<string, unknown>, layout: Layout): ImportResult {
     dropped.push('keymap: key labels now come from the selected keyboard layout');
 
   const config = defaultConfig();
-  config.settings.layout = layout;
   for (const p of config.profiles) p.groups = groups;
   return {
     ok: true,

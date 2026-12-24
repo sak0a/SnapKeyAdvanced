@@ -30,7 +30,7 @@ fn real_file_under_all_layouts() {
         else {
             panic!("{layout:?}");
         };
-        assert_eq!(config.settings.layout, layout);
+        assert_eq!(config.settings.layout, LayoutSetting::Auto);
         assert_eq!(config.schema_version, 4);
         let groups = &config.active_profile().unwrap().groups;
         assert_eq!(groups.len(), 2);

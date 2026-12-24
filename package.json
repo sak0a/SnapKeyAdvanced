@@ -1,7 +1,7 @@
 {
   "name": "snapkey-advanced",
   "private": true,
-  "version": "4.0.0",
+  "version": "4.0.0-alpha.1",
   "packageManager": "pnpm@12.28.0",
   "type": "module",
   "scripts": {

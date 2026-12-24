@@ -47,6 +47,51 @@ pub enum Layout {
     Azerty,
 }
 
+/// The layout setting: follow the operating system or force a [`Layout`].
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LayoutSetting {
+    /// Follow the detected layout.
+    #[default]
+    Auto,
+    /// Always [`Layout::Qwerty`].
+    Qwerty,
+    /// Always [`Layout::Qwertz`].
+    Qwertz,
+    /// Always [`Layout::Azerty`].
+    Azerty,
+}
+
+impl LayoutSetting {
+    /// The concrete layout to use. `detected_family` only matters for [`Auto`](Self::Auto),
+    /// which falls back to QWERTY when it is `None`.
+    pub fn resolve(self, detected_family: Option<Layout>) -> Layout {
+        match self {
+            Self::Auto => detected_family.unwrap_or(Layout::Qwerty),
+            Self::Qwerty => Layout::Qwerty,
+            Self::Qwertz => Layout::Qwertz,
+            Self::Azerty => Layout::Azerty,
+        }
+    }
+}
+
+/// Classifies a layout by the legends of its Q, W, Y and Z keys, ignoring case. `legend_of`
+/// takes a [`KeyCode`]. Layouts of no known family, such as Dvorak or Cyrillic, are `None`.
+pub fn classify_layout_family<'a>(legend_of: impl Fn(&str) -> Option<&'a str>) -> Option<Layout> {
+    let is = |code: &str, letter: &str| {
+        legend_of(code).is_some_and(|legend| legend.eq_ignore_ascii_case(letter))
+    };
+    if is("KeyQ", "a") && is("KeyW", "z") {
+        Some(Layout::Azerty)
+    } else if is("KeyY", "z") && is("KeyZ", "y") {
+        Some(Layout::Qwertz)
+    } else if is("KeyQ", "q") && is("KeyW", "w") && is("KeyY", "y") && is("KeyZ", "z") {
+        Some(Layout::Qwerty)
+    } else {
+        None
+    }
+}
+
 /// UI theme.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -116,7 +161,7 @@ pub struct Settings {
     /// UI theme.
     pub theme: Theme,
     /// Keyboard layout used for legends.
-    pub layout: Layout,
+    pub layout: LayoutSetting,
     /// Closing the window keeps the app in the tray.
     pub close_to_tray: bool,
     /// Start with the window hidden.
@@ -175,7 +220,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             theme: Theme::System,
-            layout: Layout::Qwerty,
+            layout: LayoutSetting::Auto,
             close_to_tray: true,
             start_minimized: false,
             reduced_motion: ReducedMotion::System,

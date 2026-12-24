@@ -30,7 +30,7 @@ fn default_matches_the_contract() {
         "schemaVersion": 4,
         "activeProfileId": "default",
         "settings": {
-            "theme": "system", "layout": "qwerty", "closeToTray": true,
+            "theme": "system", "layout": "auto", "closeToTray": true,
             "startMinimized": false, "reducedMotion": "system", "diagnosticsEnabled": false
         },
         "profiles": [{
@@ -45,6 +45,62 @@ fn default_matches_the_contract() {
     });
     assert_eq!(serde_json::to_value(Config::default()).unwrap(), expected);
     assert_eq!(validate(&Config::default()), Ok(()));
+}
+
+#[test]
+fn concrete_layouts_still_load() {
+    for (name, setting, layout) in [
+        ("qwerty", LayoutSetting::Qwerty, Layout::Qwerty),
+        ("qwertz", LayoutSetting::Qwertz, Layout::Qwertz),
+        ("azerty", LayoutSetting::Azerty, Layout::Azerty),
+    ] {
+        let mut value = serde_json::to_value(Config::default()).unwrap();
+        value["settings"]["layout"] = name.into();
+        let ImportResult::Success { config, .. } =
+            parse_config_text(&value.to_string(), Layout::Qwerty)
+        else {
+            panic!("{name}");
+        };
+        assert_eq!(config.settings.layout, setting);
+        assert_eq!(serde_json::to_value(&config).unwrap(), value);
+        for detected in [None, Some(Layout::Qwertz), Some(Layout::Azerty)] {
+            assert_eq!(setting.resolve(detected), layout);
+        }
+    }
+}
+
+#[test]
+fn auto_layout_follows_detection() {
+    let auto = LayoutSetting::default();
+    assert_eq!(auto, LayoutSetting::Auto);
+    assert_eq!(auto.resolve(Some(Layout::Azerty)), Layout::Azerty);
+    assert_eq!(auto.resolve(None), Layout::Qwerty);
+}
+
+#[test]
+fn layout_families_are_told_apart_by_letters() {
+    let classify = |q, w, y, z| {
+        classify_layout_family(|code| match code {
+            "KeyQ" => q,
+            "KeyW" => w,
+            "KeyY" => y,
+            "KeyZ" => z,
+            _ => None,
+        })
+    };
+    for (legends, family) in [
+        (["q", "w", "y", "z"], Some(Layout::Qwerty)),
+        (["Q", "W", "Z", "Y"], Some(Layout::Qwertz)),
+        (["A", "Z", "Y", "W"], Some(Layout::Azerty)),
+        (["'", ",", "f", ";"], None),
+        (["й", "ц", "н", "я"], None),
+        (["q", "w", "j", "z"], None),
+    ] {
+        let [q, w, y, z] = legends.map(Some);
+        assert_eq!(classify(q, w, y, z), family, "{legends:?}");
+    }
+    assert_eq!(classify(None, None, None, None), None);
+    assert_eq!(classify(Some("q"), Some("w"), Some("y"), None), None);
 }
 
 #[test]

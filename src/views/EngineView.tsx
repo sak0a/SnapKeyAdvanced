@@ -1,16 +1,21 @@
-import { CircleAlert, CirclePause, CirclePlay, Play, Square } from 'lucide-react';
+import { Power } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { errorMessage } from '../backend/types';
-import { Button, ConfirmDialog, KeyPair, Notice } from '../components/ui';
+import { ConfirmDialog } from '../components/Dialog';
+import { KeyPair } from '../components/KeyCap';
+import { Button, Empty, Notice } from '../components/ui';
 import { activeProfile } from '../domain/config';
-import type { Layout, RemapPair, SystemRemapStatus } from '../domain/types';
+import type { BoardLayout } from '../domain/keyboard';
+import type { EngineStatus, RemapPair, SystemRemapStatus } from '../domain/types';
+import { useLayout } from '../hooks/useLayout';
+import { useTicker } from '../motion/motion';
 import { useApp } from '../state/store';
 
 const REFRESH_MS = 1000;
 
 export function EngineView() {
   const capabilities = useApp((s) => s.appInfo?.capabilities);
-  const layout = useApp((s) => s.config.settings.layout);
+  const layout = useLayout();
   const profile = useApp((s) => activeProfile(s.config));
   const bindings = profile.bindings.filter((b) => b.enabled);
   return (
@@ -34,7 +39,7 @@ export function EngineView() {
 
 interface CardProps {
   bindings: RemapPair[];
-  layout: Layout;
+  layout: BoardLayout;
 }
 
 function PairList({ bindings, layout }: CardProps) {
@@ -52,13 +57,10 @@ function PairList({ bindings, layout }: CardProps) {
 function SessionCard({ bindings, layout, profileName }: CardProps & { profileName: string }) {
   const engine = useApp((s) => s.engine);
   const busy = useApp((s) => s.engineBusy);
-  const consent = useApp((s) => s.engineConsent);
-  const diagnostics = useApp((s) => s.config.settings.diagnosticsEnabled);
-  const start = useApp((s) => s.startEngine);
+  const start = useApp((s) => s.requestStart);
   const stop = useApp((s) => s.stopEngine);
   const refresh = useApp((s) => s.refreshEngine);
   const setView = useApp((s) => s.setView);
-  const [asking, setAsking] = useState(false);
 
   const state = engine?.state ?? 'stopped';
   const running = state === 'running';
@@ -71,121 +73,92 @@ function SessionCard({ bindings, layout, profileName }: CardProps & { profileNam
     return () => clearInterval(id);
   }, [running, refresh]);
 
-  const Icon = { running: CirclePlay, stopped: CirclePause, error: CircleAlert }[state];
-  const micros = (v: number | null | undefined) => (v == null ? '–' : `${v.toFixed(1)} µs`);
-  const stats = engine?.stats;
-
   return (
-    <section className="card engine" aria-labelledby="session-title">
-      <div className="engine-head" data-state={state}>
-        <Icon size={30} strokeWidth={1.75} aria-hidden />
-        <div className="grow">
-          <h2 id="session-title">
-            {
-              {
-                running: 'Remapping is on',
-                stopped: 'Remapping is off',
-                error: 'Remapping failed',
-              }[state]
-            }
-          </h2>
-          <p className="muted">
-            {running
-              ? `Bindings of ${profileName} apply in all apps until you turn this off or quit.`
-              : 'Your keyboard works as usual. Nothing is intercepted.'}
-          </p>
-        </div>
-        {running ? (
-          <Button icon={Square} disabled={busy} onClick={() => void stop()}>
-            Turn off
-          </Button>
+    <section className="engine" data-state={state} aria-labelledby="session-title">
+      <button
+        type="button"
+        className="power"
+        disabled={busy || (!running && bindings.length === 0)}
+        onClick={() => (running ? void stop() : start())}
+      >
+        <span className="power-ring" aria-hidden />
+        <span className="power-cap">
+          <Power size={30} strokeWidth={2} aria-hidden />
+          <span>{running ? 'Turn off' : 'Turn on'}</span>
+        </span>
+      </button>
+      <div className="engine-body">
+        <h2 id="session-title">
+          {
+            { running: 'Remapping is on', stopped: 'Remapping is off', error: 'Remapping failed' }[
+              state
+            ]
+          }
+        </h2>
+        <p className="muted">
+          {running
+            ? `Bindings of ${profileName} apply in all apps until you turn this off or quit.`
+            : 'Your keyboard works as usual. Nothing is intercepted.'}
+        </p>
+        {engine?.lastError && <Notice tone="error">{engine.lastError}</Notice>}
+        {bindings.length > 0 ? (
+          <>
+            <h3 className="eyebrow">Enabled bindings in {profileName}</h3>
+            <PairList bindings={bindings} layout={layout} />
+          </>
         ) : (
-          <Button
-            variant="primary"
-            icon={Play}
-            disabled={busy || bindings.length === 0}
-            onClick={() => (consent ? void start() : setAsking(true))}
+          <Empty
+            title="Nothing to turn on yet"
+            action={<Button onClick={() => setView('bindings')}>Add a binding</Button>}
           >
-            Turn on
-          </Button>
+            {profileName} has no enabled bindings.
+          </Empty>
         )}
       </div>
-      {engine?.lastError && <Notice tone="error">{engine.lastError}</Notice>}
-
-      {bindings.length > 0 ? (
-        <>
-          <h3>Enabled bindings in {profileName}</h3>
-          <PairList bindings={bindings} layout={layout} />
-        </>
-      ) : (
-        <p className="empty">
-          This profile has no enabled bindings.{' '}
-          <button type="button" className="link" onClick={() => setView('bindings')}>
-            Add one in Bindings
-          </button>
-        </p>
-      )}
-
-      {running && (
-        <dl className="stats">
-          <div>
-            <dt>Active bindings</dt>
-            <dd>{engine?.activeBindings}</dd>
-          </div>
-          <div>
-            <dt>Key events seen</dt>
-            <dd>{stats?.eventsSeen.toLocaleString('en')}</dd>
-          </div>
-          <div>
-            <dt>Remapped</dt>
-            <dd>{stats?.eventsRemapped.toLocaleString('en')}</dd>
-          </div>
-          {diagnostics && (
-            <>
-              <div>
-                <dt>Average hook time</dt>
-                <dd>{micros(stats?.avgHookMicros)}</dd>
-              </div>
-              <div>
-                <dt>Longest hook time</dt>
-                <dd>{micros(stats?.maxHookMicros)}</dd>
-              </div>
-            </>
-          )}
-        </dl>
-      )}
-
-      {asking && (
-        <ConfirmDialog
-          title="Turn on live remapping?"
-          confirmLabel="Turn on"
-          onClose={() => setAsking(false)}
-          onConfirm={() => void start()}
-        >
-          <h3>What it does</h3>
-          <ul>
-            <li>Installs a standard Windows low-level keyboard hook while it is on.</li>
-            <li>Replaces only the keys listed below, one key for one key, in all apps.</li>
-          </ul>
-          <PairList bindings={bindings} layout={layout} />
-          <h3>What it does not do</h3>
-          <ul>
-            <li>It does not record what you type. Only counters are kept.</li>
-            <li>It does not apply key groups, timing changes or automated input.</li>
-            <li>It does not hide itself from other software.</li>
-          </ul>
-          <p className="muted">
-            It stays off until you turn it on. You are asked once each time you open the app.
-          </p>
-        </ConfirmDialog>
-      )}
+      {running && engine && <Stats engine={engine} />}
     </section>
+  );
+}
+
+function Stats({ engine }: { engine: EngineStatus }) {
+  const diagnostics = useApp((s) => s.config.settings.diagnosticsEnabled);
+  const { stats } = engine;
+  const seen = useTicker(stats.eventsSeen);
+  const remapped = useTicker(stats.eventsRemapped);
+  const micros = (v: number | null) => (v === null ? '–' : `${v.toFixed(1)} µs`);
+  return (
+    <dl className="stats">
+      <div>
+        <dt>Active bindings</dt>
+        <dd>{engine.activeBindings}</dd>
+      </div>
+      <div>
+        <dt>Key events seen</dt>
+        <dd>{seen.toLocaleString('en')}</dd>
+      </div>
+      <div>
+        <dt>Remapped</dt>
+        <dd>{remapped.toLocaleString('en')}</dd>
+      </div>
+      {diagnostics && (
+        <>
+          <div>
+            <dt>Average hook time</dt>
+            <dd>{micros(stats.avgHookMicros)}</dd>
+          </div>
+          <div>
+            <dt>Longest hook time</dt>
+            <dd>{micros(stats.maxHookMicros)}</dd>
+          </div>
+        </>
+      )}
+    </dl>
   );
 }
 
 function SystemCard({ bindings, layout }: CardProps) {
   const backend = useApp((s) => s.backend);
-  const announce = useApp((s) => s.announce);
+  const notify = useApp((s) => s.notify);
   const [status, setStatus] = useState<SystemRemapStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -198,14 +171,14 @@ function SystemCard({ bindings, layout }: CardProps) {
         const next = await action();
         setStatus(next);
         setError(null);
-        if (done && !next.lastError) announce(done);
+        if (done && !next.lastError) notify(done);
       } catch (e) {
         setError(errorMessage(e));
       } finally {
         setBusy(false);
       }
     },
-    [announce],
+    [notify],
   );
   useEffect(() => {
     let live = true;
@@ -242,7 +215,7 @@ function SystemCard({ bindings, layout }: CardProps) {
         </Notice>
       )}
       {problem && <Notice tone="error">{problem}</Notice>}
-      <h3>Installed now</h3>
+      <h3 className="eyebrow">Installed now</h3>
       {installed.length > 0 ? (
         <PairList bindings={installed} layout={layout} />
       ) : (

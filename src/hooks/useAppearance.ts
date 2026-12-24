@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useLayoutEffect } from 'react';
 import { useApp } from '../state/store';
 
 /** Mirrors theme and motion settings to `<html>`, where the CSS picks them up. */
@@ -6,7 +6,7 @@ export function useAppearance(): void {
   const theme = useApp((s) => s.config.settings.theme);
   const motion = useApp((s) => s.config.settings.reducedMotion);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const light = matchMedia('(prefers-color-scheme: light)');
     const reduce = matchMedia('(prefers-reduced-motion: reduce)');
     const apply = () => {

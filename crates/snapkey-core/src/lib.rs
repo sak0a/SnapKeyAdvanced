@@ -16,9 +16,9 @@ pub mod remap;
 pub mod sim;
 
 pub use config::{
-    parse_config_text, to_pretty_json, validate, validate_profile, Binding, Config, ErrorCode,
-    ImportResult, KeyCode, KeyGroup, Layout, Profile, ReducedMotion, Resolution, Settings, Theme,
-    ValidationError,
+    classify_layout_family, parse_config_text, to_pretty_json, validate, validate_profile, Binding,
+    Config, ErrorCode, ImportResult, KeyCode, KeyGroup, Layout, LayoutSetting, Profile,
+    ReducedMotion, Resolution, Settings, Theme, ValidationError,
 };
 pub use migrate::{migrate_legacy, MigrationReport};
 pub use remap::effective_remaps;

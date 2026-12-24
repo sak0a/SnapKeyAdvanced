@@ -85,7 +85,7 @@ export function validateConfig(input: unknown): ValidationError[] {
     ]);
     if (s) {
       oneOf(s.theme, '/settings/theme', ['system', 'dark', 'light']);
-      oneOf(s.layout, '/settings/layout', ['qwerty', 'qwertz', 'azerty']);
+      oneOf(s.layout, '/settings/layout', ['auto', 'qwerty', 'qwertz', 'azerty']);
       oneOf(s.reducedMotion, '/settings/reducedMotion', ['system', 'on', 'off']);
       for (const f of ['closeToTray', 'startMinimized', 'diagnosticsEnabled'])
         bool(s[f], `/settings/${f}`);

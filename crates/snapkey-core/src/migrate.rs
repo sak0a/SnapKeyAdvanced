@@ -1,8 +1,8 @@
 //! Conversion of v3 (`config.json`) files to config v4.
 
 use crate::config::{
-    quote, shorten, validate, Config, ErrorCode, KeyGroup, Layout, Resolution, Settings,
-    ValidationError, MAX_COLOR, MAX_GROUPS, MAX_GROUP_KEYS, MAX_NAME_CHARS, MIN_GROUP_KEYS,
+    quote, shorten, validate, Config, ErrorCode, KeyGroup, Layout, Resolution, ValidationError,
+    MAX_COLOR, MAX_GROUPS, MAX_GROUP_KEYS, MAX_NAME_CHARS, MIN_GROUP_KEYS,
 };
 use crate::keys::key_by_legacy_vk;
 use serde::{Deserialize, Serialize};
@@ -54,7 +54,8 @@ struct Report {
     dropped: Lines,
 }
 
-/// Converts a parsed v3 config, reading virtual keys according to `layout`.
+/// Converts a parsed v3 config, reading virtual keys according to `layout`. The layout setting
+/// of the result is [`LayoutSetting::Auto`](crate::LayoutSetting::Auto).
 ///
 /// Content that cannot be expressed is dropped and reported; the only error is a document
 /// that is not a JSON object. The returned config always passes [`validate`].
@@ -84,13 +85,7 @@ pub fn migrate_legacy(
         }
     }
 
-    let mut config = Config {
-        settings: Settings {
-            layout,
-            ..Settings::default()
-        },
-        ..Config::default()
-    };
+    let mut config = Config::default();
     config.profiles[0].groups = groups;
     validate(&config)?;
 

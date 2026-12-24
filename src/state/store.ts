@@ -4,13 +4,24 @@ import { defaultConfig } from '../domain/config';
 import type {
   AppInfo,
   Config,
+  DetectedLayout,
   EngineStatus,
   MigrationReport,
   ValidationError,
 } from '../domain/types';
 import { validateConfig } from '../domain/validation';
 
-export type ViewId = 'bindings' | 'groups' | 'test' | 'profiles' | 'engine' | 'settings' | 'about';
+const VIEW_IDS = ['bindings', 'groups', 'test', 'profiles', 'engine', 'settings', 'about'] as const;
+export type ViewId = (typeof VIEW_IDS)[number];
+
+const isViewId = (id: string): id is ViewId => (VIEW_IDS as readonly string[]).includes(id);
+
+/** A visible message. `action` offers the matching history step right in the toast. */
+export interface Toast {
+  n: number;
+  text: string;
+  action: 'undo' | 'redo' | null;
+}
 
 export const HISTORY_LIMIT = 100;
 const SAVE_DELAY_MS = 300;
@@ -38,14 +49,32 @@ export interface AppState {
   engineConsent: boolean;
   migration: MigrationReport | null;
   view: ViewId;
-  /** Last status message; shown in the status bar and announced by screen readers. */
+  /** Active OS layout; used while `settings.layout` is `auto`. */
+  detected: DetectedLayout | null;
+  paletteOpen: boolean;
+  /** The consent dialog of the live engine is open. */
+  askingConsent: boolean;
+  /** Bumped to start a fresh binding from anywhere in the app. */
+  composeN: number;
+  toast: Toast | null;
+  /** Last status message, announced by screen readers. */
   message: { text: string; n: number };
   /** An error that needs attention; shown as a dismissible banner. */
   problem: string | null;
 
   init(): Promise<void>;
   setView(view: ViewId): void;
+  /** View request from the shell (tray, start link). Unknown ids are ignored. */
+  navigate(view: string): void;
+  detectLayout(): Promise<void>;
+  setPaletteOpen(open: boolean): void;
+  newBinding(): void;
+  /** True once after `newBinding`, for the view that has to act on it. */
+  takeNewBinding(): boolean;
   announce(text: string): void;
+  /** Announce and show as a toast. */
+  notify(text: string, action?: Toast['action']): void;
+  dismissToast(): void;
   setProblem(problem: string | null): void;
   dismissMigration(): void;
   /** The only way to change the config: validates, records history, saves. */
@@ -55,6 +84,9 @@ export interface AppState {
   /** Write pending changes now. Resolves to false when the shell rejected them. */
   flush(): Promise<boolean>;
   resetConfig(): Promise<void>;
+  /** Start, asking for consent first unless it was given in this session. */
+  requestStart(): void;
+  cancelStart(): void;
   startEngine(): Promise<void>;
   stopEngine(): Promise<void>;
   refreshEngine(): Promise<void>;
@@ -65,8 +97,9 @@ export type AppStore = StoreApi<AppState>;
 export function createAppStore(backend: Backend): AppStore {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let dirty = false;
+  let composePending = false;
   let inFlight: Promise<void> | null = null;
-  let unlisten: (() => void) | undefined;
+  let unlisten: (() => void)[] = [];
 
   return createStore<AppState>()((set, get) => {
     const save = async () => {
@@ -107,6 +140,14 @@ export function createAppStore(backend: Backend): AppStore {
 
     const announce = (text: string) => set((s) => ({ message: { text, n: s.message.n + 1 } }));
 
+    const notify = (text: string, action: Toast['action'] = null) => {
+      announce(text);
+      set((s) => ({ toast: { n: s.message.n, text, action } }));
+    };
+
+    /** Never rejects: without an answer the UI falls back to QWERTY legends. */
+    const detect = () => backend.detectKeyboardLayout().catch(() => null);
+
     const pushPast = (label: string) => ({
       past: [...get().past, { config: get().config, label }].slice(-HISTORY_LIMIT),
       future: [],
@@ -118,7 +159,7 @@ export function createAppStore(backend: Backend): AppStore {
       try {
         const engine = await action();
         set({ engine, problem: null });
-        announce(engine.state === 'running' ? 'Remapping is on' : 'Remapping is off');
+        notify(engine.state === 'running' ? 'Remapping is on' : 'Remapping is off');
       } catch (e) {
         set({ problem: `${what} ${errorMessage(e)}` });
       } finally {
@@ -140,34 +181,65 @@ export function createAppStore(backend: Backend): AppStore {
       engineConsent: false,
       migration: null,
       view: 'bindings',
+      detected: null,
+      paletteOpen: false,
+      askingConsent: false,
+      composeN: 0,
+      toast: null,
       message: { text: '', n: 0 },
       problem: null,
 
       async init() {
         set({ phase: 'loading', loadError: null });
         try {
-          const [{ config, migration }, appInfo, engine] = await Promise.all([
+          const [{ config, migration }, appInfo, engine, detected] = await Promise.all([
             backend.loadConfig(),
             backend.getAppInfo(),
             backend.engineStatus(),
+            detect(),
           ]);
-          unlisten?.();
-          unlisten = await backend.onEngineStatus((status) => {
+          unlisten.forEach((stop) => stop());
+          const stopNavigate = await backend.onNavigate((view) => get().navigate(view));
+          const stopStatus = await backend.onEngineStatus((status) => {
             const was = get().engine?.state;
             set({ engine: status });
             if (get().engineBusy || was === status.state) return;
-            if (status.state === 'running') announce('Remapping is on');
-            else if (status.state === 'stopped') announce('Remapping is off');
-            else announce('Remapping stopped because of an error');
+            if (status.state === 'running') notify('Remapping is on');
+            else if (status.state === 'stopped') notify('Remapping is off');
+            else notify('Remapping stopped because of an error');
           });
-          set({ config, migration, appInfo, engine, phase: 'ready' });
+          unlisten = [stopNavigate, stopStatus];
+          set({ config, migration, appInfo, engine, detected, phase: 'ready' });
         } catch (e) {
           set({ phase: 'failed', loadError: errorMessage(e) });
         }
       },
 
       setView: (view) => set((s) => ({ view, message: { text: '', n: s.message.n + 1 } })),
+      navigate(view) {
+        if (isViewId(view) && view !== get().view) get().setView(view);
+      },
+      async detectLayout() {
+        const detected = await detect();
+        const before = get().detected;
+        if (JSON.stringify(detected) === JSON.stringify(before)) return;
+        set({ detected });
+        if (detected && before && get().config.settings.layout === 'auto')
+          notify(`Keyboard layout: ${detected.name}`);
+      },
+      setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
+      newBinding() {
+        composePending = true;
+        set((s) => ({ view: 'bindings', composeN: s.composeN + 1 }));
+      },
+      takeNewBinding() {
+        const pending = composePending;
+        composePending = false;
+        return pending;
+      },
       announce,
+      notify,
+      dismissToast: () => set({ toast: null }),
       setProblem: (problem) => set({ problem }),
       dismissMigration: () => set({ migration: null }),
 
@@ -177,7 +249,7 @@ export function createAppStore(backend: Backend): AppStore {
         const errors = validateConfig(config);
         if (errors.length > 0) return { ok: false, errors };
         set({ ...pushPast(label), config, problem: null });
-        announce(label);
+        notify(label, 'undo');
         scheduleSave();
         return { ok: true };
       },
@@ -191,7 +263,7 @@ export function createAppStore(backend: Backend): AppStore {
           past: past.slice(0, -1),
           future: [...future, { config, label: entry.label }],
         });
-        announce(`Undone: ${entry.label}`);
+        notify(`Undone: ${entry.label}`, 'redo');
         scheduleSave();
       },
 
@@ -204,7 +276,7 @@ export function createAppStore(backend: Backend): AppStore {
           past: [...past, { config, label: entry.label }],
           future: future.slice(0, -1),
         });
-        announce(`Redone: ${entry.label}`);
+        notify(`Redone: ${entry.label}`, 'undo');
         scheduleSave();
       },
 
@@ -221,12 +293,17 @@ export function createAppStore(backend: Backend): AppStore {
             saveState: 'saved',
             problem: null,
           });
-          announce('Reset to defaults');
+          notify('Reset to defaults', get().past.length > 0 ? 'undo' : null);
         } catch (e) {
           set({ problem: `Reset failed. ${errorMessage(e)}` });
         }
       },
 
+      requestStart() {
+        if (get().engineConsent) void get().startEngine();
+        else set({ askingConsent: true });
+      },
+      cancelStart: () => set({ askingConsent: false }),
       startEngine: () =>
         runEngine(async () => {
           // The engine reads the saved config, so pending edits must reach it first.

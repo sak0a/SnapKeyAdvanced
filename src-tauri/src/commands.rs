@@ -4,8 +4,8 @@ use serde::de::DeserializeOwned;
 use serde::{Serialize, Serializer};
 use serde_json::Value;
 use snapkey_core::{
-    to_pretty_json, Config, ErrorCode, ImportResult, Layout, MigrationReport, SimulationResult,
-    ValidationError,
+    to_pretty_json, Config, ErrorCode, ImportResult, Layout, LayoutSetting, MigrationReport,
+    SimulationResult, ValidationError,
 };
 use snapkey_platform::RemapEngine;
 use tauri::{AppHandle, Manager, State, WebviewWindow};
@@ -16,6 +16,7 @@ use crate::config_store::{read_text, write_atomic};
 use crate::elevation;
 use crate::engine::EngineStatus;
 use crate::error::{AppError, Result};
+use crate::layout::{self, DetectedLayout};
 use crate::system_remap::{Change, RemapPair, SystemRemapStatus};
 
 #[derive(Serialize)]
@@ -162,8 +163,8 @@ pub fn reset_config(app: AppHandle, state: State<'_, AppState>) -> Result<Config
 }
 
 /// Parses text the user wants to import. The UI applies it with `save_config`.
-fn import(state: &AppState, text: &str, layout: Layout) -> ImportResult {
-    let result = snapkey_core::parse_config_text(text, layout);
+fn import(state: &AppState, text: &str, layout: LayoutSetting) -> ImportResult {
+    let result = snapkey_core::parse_config_text(text, layout::resolve(layout));
     if matches!(result, ImportResult::Success { .. }) {
         lock(&state.store).import_started();
     }
@@ -333,6 +334,11 @@ pub fn open_config_folder(state: State<'_, AppState>) -> Result<()> {
         .map_err(|e| AppError::io("The folder could not be created", &e))?;
     tauri_plugin_opener::open_path(dir, None::<&str>)
         .map_err(|e| AppError::new("ioError", format!("The folder could not be opened: {e}")))
+}
+
+#[tauri::command(async)]
+pub fn detect_keyboard_layout() -> Option<DetectedLayout> {
+    layout::detect()
 }
 
 #[cfg(test)]

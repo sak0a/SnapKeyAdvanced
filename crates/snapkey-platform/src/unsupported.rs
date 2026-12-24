@@ -3,7 +3,7 @@
 use std::convert::Infallible;
 
 use crate::remap::Table;
-use crate::{Capabilities, EngineOptions, EngineSnapshot, PlatformError};
+use crate::{Capabilities, DetectedKeyboardLayout, EngineOptions, EngineSnapshot, PlatformError};
 
 pub(crate) const CAPABILITIES: Capabilities = Capabilities {
     session_remap: false,
@@ -49,4 +49,8 @@ pub(crate) fn clear_system_remap() -> Result<(), PlatformError> {
 
 pub(crate) fn is_elevated() -> bool {
     false
+}
+
+pub(crate) fn detect_keyboard_layout() -> Option<DetectedKeyboardLayout> {
+    None
 }

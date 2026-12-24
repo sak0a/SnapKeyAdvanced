@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { goTo, key, open, sampleConfig } from './helpers';
+import { DVORAK, GERMAN } from '../../src/backend/mock/layouts';
+import { bindingRows, goTo, key, open, sampleConfig } from './helpers';
 
 test('creates a binding with the mouse, then undoes and redoes it', async ({ page }) => {
   await open(page);
@@ -8,16 +9,19 @@ test('creates a binding with the mouse, then undoes and redoes it', async ({ pag
   await key(page, 'KeyB').click();
   await page.getByRole('button', { name: 'Add binding' }).click();
   await expect(key(page, 'KeyA')).toHaveAccessibleName('A key, mapped to B, in group Horizontal');
-  await expect(page.getByRole('row')).toHaveCount(2);
+  await expect(bindingRows(page)).toHaveCount(1);
 
   await page.keyboard.press('Control+z');
   await expect(page.getByText('No bindings in this profile yet')).toBeVisible();
   await expect(page.getByRole('status')).toHaveText('Undone: Add binding A → B');
   await page.keyboard.press('Control+Shift+z');
-  await expect(page.getByRole('row')).toHaveCount(2);
-  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(bindingRows(page)).toHaveCount(1);
+  await page
+    .getByRole('group', { name: 'Profile and history' })
+    .getByRole('button', { name: 'Undo' })
+    .click();
   await page.keyboard.press('Control+y');
-  await expect(page.getByRole('row')).toHaveCount(2);
+  await expect(bindingRows(page)).toHaveCount(1);
   await expect
     .poll(() => page.evaluate(() => window.__snapkeyMock?.saved.profiles[0]?.bindings.length))
     .toBe(1);
@@ -29,8 +33,8 @@ test('creates a binding with the keyboard only', async ({ page }) => {
   await expect(page.getByText('Skip to main content')).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.locator('#main')).toBeFocused();
-  // Profile select, undo, redo, then the board as a single tab stop.
-  for (let i = 0; i < 4; i++) await page.keyboard.press('Tab');
+  // The board is a single tab stop right after the skip link's target.
+  await page.keyboard.press('Tab');
   await expect(key(page, 'Escape')).toBeFocused();
   for (const k of ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowRight', 'Enter'])
     await page.keyboard.press(k);
@@ -282,7 +286,7 @@ test('manages profiles', async ({ page }) => {
 
   await page.getByRole('radio', { name: /Work/ }).check();
   await expect(page.getByRole('radio', { name: /Work/ })).toBeFocused();
-  await expect(page.locator('.profile-select select')).toHaveValue(/^p-/);
+  await expect(page.locator('select.profile-select')).toHaveValue(/^p-/);
   await page.getByRole('button', { name: 'Duplicate Work' }).click();
   await expect(page.getByRole('radio')).toHaveCount(3);
   await page.getByRole('button', { name: 'Delete Work', exact: true }).click();
@@ -366,4 +370,231 @@ test('makes no network requests beyond its own files', async ({ page }) => {
   expect(foreign).toEqual([]);
   // Includes violations of the content security policy.
   expect(errors).toEqual([]);
+});
+
+test('drags one key onto another to bind it, and undoes it from the toast', async ({ page }) => {
+  await open(page);
+  await key(page, 'KeyF').hover();
+  await page.mouse.down();
+  await key(page, 'KeyO').hover();
+  await expect(page.getByTestId('board-display')).toContainText('F → O');
+  await page.mouse.up();
+  await expect(key(page, 'KeyF')).toHaveAccessibleName(/mapped to O/);
+  await expect(key(page, 'KeyF')).not.toHaveAttribute('data-mark');
+
+  // Dragging a bound key again changes its binding instead of adding a second one.
+  await key(page, 'KeyF').dragTo(key(page, 'KeyP'));
+  await expect(key(page, 'KeyF')).toHaveAccessibleName(/mapped to P/);
+  await expect(bindingRows(page)).toHaveCount(1);
+  await page.getByRole('group', { name: 'Latest change' }).getByRole('button').click();
+  await expect(key(page, 'KeyF')).toHaveAccessibleName(/mapped to O/);
+});
+
+test('shows the keys of a binding row on the board', async ({ page }) => {
+  await open(page, sampleConfig());
+  await page.getByRole('button', { name: 'Edit J to Left Arrow' }).focus();
+  await expect(key(page, 'KeyJ')).toHaveAttribute('data-spot', 'from');
+  await expect(key(page, 'ArrowLeft')).toHaveAttribute('data-spot', 'to');
+  await expect(page.locator('.arcs .arc')).toHaveCount(1);
+});
+
+test('shows key details in the display and in a card', async ({ page }) => {
+  await open(page, sampleConfig());
+  await expect(page.getByTestId('board-display')).toContainText('US English · detected');
+  await key(page, 'KeyJ').hover();
+  await expect(page.getByTestId('board-display')).toHaveText('KeyJJ → Left Arrow');
+  await expect(page.locator('.key-card')).toContainText('Left Arrow');
+});
+
+test.describe('command palette', () => {
+  const palette = 'Command palette';
+
+  test('navigates and runs actions with the keyboard', async ({ page }) => {
+    await open(page, sampleConfig());
+    await page.keyboard.press('Control+k');
+    const dialog = page.getByRole('dialog', { name: palette });
+    await expect(page.getByRole('combobox', { name: 'Search commands' })).toBeFocused();
+    await page.keyboard.type('sett');
+    await expect(dialog.getByRole('option')).toHaveCount(1);
+    await page.keyboard.press('Enter');
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Settings');
+
+    await page.keyboard.press('Control+k');
+    await page.keyboard.type('light theme');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+
+    await page.keyboard.press('Control+k');
+    await page.keyboard.type('writing');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('combobox', { name: 'Profile' })).toHaveValue('writing');
+
+    await page.keyboard.press('Control+k');
+    await page.keyboard.type('new binding');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bindings');
+    await expect(key(page, 'Escape')).toBeFocused();
+    // Coming back later must not take the focus again.
+    await goTo(page, 'About');
+    await goTo(page, 'Bindings');
+    await expect(key(page, 'Escape')).not.toBeFocused();
+  });
+
+  test('moves with the arrows, wraps, and closes with Escape', async ({ page }) => {
+    await open(page);
+    const opener = page.getByRole('button', { name: 'Search commands' });
+    await opener.click();
+    const options = page.getByRole('dialog').getByRole('option');
+    await expect(options.first()).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('ArrowUp');
+    await expect(options.last()).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('ArrowDown');
+    await expect(options.first()).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.type('zzz');
+    await expect(page.getByText('Nothing matches')).toBeVisible();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await expect(opener).toBeFocused();
+  });
+
+  test('never starts remapping without consent', async ({ page }) => {
+    await open(page, sampleConfig());
+    const run = async (text: string) => {
+      await page.keyboard.press('Control+k');
+      await page.keyboard.type(text);
+      await page.keyboard.press('Enter');
+    };
+    await run('remapping on');
+    const consent = page.getByRole('dialog', { name: 'Turn on live remapping?' });
+    await expect(consent).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByText('Remapping off')).toBeVisible();
+    await run('remapping on');
+    await consent.getByRole('button', { name: 'Turn on' }).click();
+    await expect(page.getByText('Remapping on, 3 bindings')).toBeVisible();
+    await run('remapping off');
+    await expect(page.getByText('Remapping off', { exact: true })).toBeVisible();
+  });
+
+  test('is not opened by a running test', async ({ page }) => {
+    await open(page);
+    await goTo(page, 'Test bench');
+    await page.getByRole('button', { name: 'Start test' }).click();
+    await page.keyboard.press('Control+k');
+    await expect(page.getByTestId('history-count')).toHaveText('4');
+    await expect(page.getByRole('dialog')).toBeHidden();
+  });
+});
+
+test.describe('automatic layout', () => {
+  test('shows the detected layout and follows changes on focus', async ({ page }) => {
+    await open(page, undefined, { detected: GERMAN });
+    await expect(page.getByTestId('board-display')).toContainText('German · detected');
+    await expect(key(page, 'KeyY')).toHaveAccessibleName('Z key');
+    await expect(key(page, 'IntlBackslash')).toBeVisible();
+    // Undo follows the printed letter: Z sits on KeyY.
+    await key(page, 'KeyF').dragTo(key(page, 'KeyO'));
+    await expect(bindingRows(page)).toHaveCount(1);
+    await page.keyboard.press('Control+KeyY');
+    await expect(bindingRows(page)).toHaveCount(0);
+
+    await page.mouse.move(0, 0);
+    await page.evaluate((layout) => {
+      if (window.__snapkeyMock) window.__snapkeyMock.detected = layout;
+      window.dispatchEvent(new Event('focus'));
+    }, DVORAK);
+    await expect(page.getByTestId('board-display')).toContainText('US Dvorak · detected');
+    await expect(key(page, 'KeyS')).toHaveAccessibleName(/^O key/);
+    await expect(page.getByRole('status')).toHaveText('Keyboard layout: US Dvorak');
+  });
+
+  test('offers the detected layout and manual choices in Settings', async ({ page }) => {
+    await open(page, undefined, { detected: GERMAN });
+    await goTo(page, 'Settings');
+    await expect(page.getByRole('radio', { name: 'Auto' })).toBeChecked();
+    await expect(page.getByText('Detected: German')).toBeVisible();
+    await page.getByRole('radio', { name: 'AZERTY' }).check();
+    await goTo(page, 'Bindings');
+    await expect(key(page, 'KeyA')).toHaveAccessibleName(/^Q key/);
+    await expect(page.getByTestId('board-display')).toContainText('AZERTY · set by you');
+  });
+
+  test('falls back to QWERTY without detection', async ({ page }) => {
+    await open(page, undefined, { detected: null });
+    await expect(page.getByTestId('board-display')).toContainText('QWERTY · default');
+    await expect(key(page, 'IntlBackslash')).toHaveCount(0);
+  });
+});
+
+test('opens the view the shell asks for', async ({ page }) => {
+  await open(page, undefined, { hash: '#engine' });
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Remapping');
+  await page.evaluate(() => window.__snapkeyMock?.navigate('test'));
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Test bench');
+  await page.evaluate(() => window.__snapkeyMock?.navigate('nonsense'));
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Test bench');
+});
+
+test('explains a configuration that was reset', async ({ page }) => {
+  const note = 'The damaged file was kept as config.json.bak';
+  await open(page, undefined, {
+    migration: { fromVersion: 'unknown', notes: [note], dropped: [] },
+  });
+  const main = page.getByRole('main');
+  await expect(main).toContainText('could not be read and was reset. A backup was kept.');
+  await expect(main).toContainText(note);
+  await expect(main).not.toContainText('version unknown');
+  await page.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(main).not.toContainText(note);
+});
+
+test('saves a fresh edit when the page unloads', async ({ page }) => {
+  await open(page);
+  const saves = await page.evaluate(async () => {
+    const button = document.querySelector<HTMLElement>('[data-code="KeyF"]');
+    button?.click();
+    await new Promise(requestAnimationFrame);
+    document.querySelector<HTMLElement>('[data-code="KeyO"]')?.click();
+    await new Promise(requestAnimationFrame);
+    document.querySelector<HTMLElement>('.composer .btn[data-variant="primary"]')?.click();
+    const before = window.__snapkeyMock?.saveCount;
+    window.dispatchEvent(new Event('beforeunload'));
+    await Promise.resolve();
+    return [before, window.__snapkeyMock?.saveCount];
+  });
+  expect(saves).toEqual([0, 1]);
+});
+
+test.describe('motion', () => {
+  const animations = (page: import('@playwright/test').Page) =>
+    page.evaluate(() => document.getAnimations().length);
+
+  for (const source of ['setting', 'system'] as const)
+    test(`runs no animation when reduced by the ${source}`, async ({ page }) => {
+      const config = sampleConfig();
+      config.settings.reducedMotion = source === 'setting' ? 'on' : 'system';
+      if (source === 'system') await page.emulateMedia({ reducedMotion: 'reduce' });
+      await open(page, config);
+      expect(await animations(page)).toBe(0);
+      await key(page, 'KeyJ').hover();
+      expect(await animations(page)).toBe(0);
+      await page.getByRole('button', { name: 'Delete L to Right Arrow' }).click();
+      expect(await animations(page)).toBe(0);
+      await expect(page.locator('.ghost')).toHaveCount(0);
+      await page.evaluate(() => window.__snapkeyMock?.emit({ state: 'running' }));
+      await goTo(page, 'Remapping');
+      expect(await animations(page)).toBe(0);
+      await page.keyboard.press('Control+k');
+      await expect(page.getByRole('dialog')).toBeVisible();
+      expect(await animations(page)).toBe(0);
+    });
+
+  test('animates otherwise and cleans up after itself', async ({ page }) => {
+    await open(page, sampleConfig());
+    await page.getByRole('button', { name: 'Delete L to Right Arrow' }).click();
+    expect(await animations(page)).toBeGreaterThan(0);
+    await expect(page.locator('.ghost')).toHaveCount(0);
+  });
 });

@@ -10,10 +10,15 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { errorMessage } from '../backend/types';
+import { ConfirmDialog } from '../components/Dialog';
 import { ImportDialog } from '../components/ImportDialog';
-import { Button, ConfirmDialog, IconButton, NameField } from '../components/ui';
+import { MiniBoard } from '../components/MiniBoard';
+import { Button, IconButton, NameField } from '../components/ui';
 import { newId, uniqueName } from '../domain/config';
 import { LIMITS, type ImportResult, type Profile } from '../domain/types';
+import { useExportConfig } from '../hooks/useExportConfig';
+import { useLayout } from '../hooks/useLayout';
+import { useListMotion } from '../motion/motion';
 import { useApp } from '../state/store';
 
 type Open =
@@ -28,9 +33,11 @@ export function ProfilesView() {
   const config = useApp((s) => s.config);
   const backend = useApp((s) => s.backend);
   const mutate = useApp((s) => s.mutate);
-  const announce = useApp((s) => s.announce);
   const setProblem = useApp((s) => s.setProblem);
   const reset = useApp((s) => s.resetConfig);
+  const exportConfig = useExportConfig();
+  const layout = useLayout();
+  const list = useListMotion<HTMLUListElement>();
   const [open, setOpen] = useState<Open>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
 
@@ -61,19 +68,10 @@ export function ProfilesView() {
 
   const importFile = async () => {
     try {
-      const result = await backend.importConfigFromFile(config.settings.layout);
+      const result = await backend.importConfigFromFile(layout.family);
       if (result) setOpen({ kind: 'import', result });
     } catch (e) {
       setProblem(`Import failed. ${errorMessage(e)}`);
-    }
-  };
-
-  const exportFile = async () => {
-    try {
-      const path = await backend.exportConfigToFile(config);
-      if (path) announce(`Exported to ${path}`);
-    } catch (e) {
-      setProblem(`Export failed. ${errorMessage(e)}`);
     }
   };
 
@@ -88,14 +86,20 @@ export function ProfilesView() {
             New profile
           </Button>
         </div>
-        <ul className="profile-list">
+        <ul ref={list} className="profile-list">
           {profiles.map((p) => {
             const active = p.id === config.activeProfileId;
             return (
-              <li key={p.id} data-active={active || undefined}>
+              <li
+                key={p.id}
+                className="profile-card"
+                data-flip={p.id}
+                data-active={active || undefined}
+              >
+                <MiniBoard profile={p} layout={layout} />
                 {renaming === p.id ? (
                   <div
-                    className="grow"
+                    className="profile-rename"
                     onBlur={() => setRenaming(null)}
                     onKeyDown={(e) => {
                       if (e.code !== 'Enter' && e.code !== 'Escape') return;
@@ -118,7 +122,7 @@ export function ProfilesView() {
                     />
                   </div>
                 ) : (
-                  <label className="grow profile-pick">
+                  <label className="profile-pick">
                     <input
                       type="radio"
                       name="active-profile"
@@ -130,39 +134,37 @@ export function ProfilesView() {
                         }))
                       }
                     />
-                    <span>
-                      <span className="profile-name">
-                        {p.name}
-                        {active && <span className="tag">Active</span>}
-                      </span>
-                      <span className="muted">
-                        {plural(p.bindings.length, 'binding')}, {plural(p.groups.length, 'group')}
-                      </span>
-                    </span>
+                    <span className="profile-name">{p.name}</span>
+                    {active && <span className="tag">Active</span>}
                   </label>
                 )}
-                <IconButton
-                  id={`rename-${p.id}`}
-                  icon={Pencil}
-                  label={`Rename ${p.name}`}
-                  onClick={() => setRenaming(p.id)}
-                />
-                <IconButton
-                  icon={Copy}
-                  label={`Duplicate ${p.name}`}
-                  disabled={full}
-                  onClick={() => duplicate(p)}
-                />
-                <IconButton
-                  icon={Trash2}
-                  label={
-                    profiles.length === 1
-                      ? 'The last profile cannot be deleted'
-                      : `Delete ${p.name}`
-                  }
-                  disabled={profiles.length === 1}
-                  onClick={() => setOpen({ kind: 'delete', profile: p })}
-                />
+                <div className="profile-tools">
+                  <span className="muted">
+                    {plural(p.bindings.length, 'binding')}, {plural(p.groups.length, 'group')}
+                  </span>
+                  <IconButton
+                    id={`rename-${p.id}`}
+                    icon={Pencil}
+                    label={`Rename ${p.name}`}
+                    onClick={() => setRenaming(p.id)}
+                  />
+                  <IconButton
+                    icon={Copy}
+                    label={`Duplicate ${p.name}`}
+                    disabled={full}
+                    onClick={() => duplicate(p)}
+                  />
+                  <IconButton
+                    icon={Trash2}
+                    label={
+                      profiles.length === 1
+                        ? 'The last profile cannot be deleted'
+                        : `Delete ${p.name}`
+                    }
+                    disabled={profiles.length === 1}
+                    onClick={() => setOpen({ kind: 'delete', profile: p })}
+                  />
+                </div>
               </li>
             );
           })}
@@ -187,7 +189,7 @@ export function ProfilesView() {
             title="Export the configuration"
             text="Saves all profiles and settings to a JSON file."
           >
-            <Button icon={Download} onClick={() => void exportFile()}>
+            <Button icon={Download} onClick={() => void exportConfig()}>
               Export
             </Button>
           </ActionRow>

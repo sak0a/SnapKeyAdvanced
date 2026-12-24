@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockBackend, type MockBackend } from '../backend/mock';
+import { US_ENGLISH } from '../backend/mock/layouts';
 import { withActiveProfile } from '../domain/config';
 import type { Config } from '../domain/types';
 import { createAppStore, HISTORY_LIMIT, type AppStore } from './store';
@@ -144,4 +145,47 @@ it('reports a failed load', async () => {
   backend.loadConfig = () => Promise.reject({ code: 'invalid_json', message: 'Broken file' });
   await s().init();
   expect(s()).toMatchObject({ phase: 'failed', loadError: 'Broken file' });
+});
+
+describe('shell integration', () => {
+  it('detects the layout on start and again on request', async () => {
+    expect(s().detected?.name).toBe('German');
+    const { message } = s();
+    await s().detectLayout();
+    expect(s().message).toBe(message);
+    backend.detected = US_ENGLISH;
+    await s().detectLayout();
+    expect(s().detected?.name).toBe('US English');
+    expect(s().message.text).toBe('Keyboard layout: US English');
+  });
+
+  it('starts without a detected layout when detection fails', async () => {
+    backend.detectKeyboardLayout = () => Promise.reject({ message: 'no' });
+    await s().init();
+    expect(s()).toMatchObject({ phase: 'ready', detected: null });
+  });
+
+  it('follows navigation requests and ignores unknown views', () => {
+    backend.navigate('engine');
+    expect(s().view).toBe('engine');
+    backend.navigate('nope');
+    expect(s().view).toBe('engine');
+  });
+
+  it('asks for consent once before starting', async () => {
+    s().requestStart();
+    expect(s()).toMatchObject({ askingConsent: true, engine: { state: 'stopped' } });
+    s().cancelStart();
+    await s().startEngine();
+    await s().stopEngine();
+    s().requestStart();
+    expect(s().askingConsent).toBe(false);
+  });
+
+  it('offers the matching history step in the toast', () => {
+    s().mutate('One', rename('One'));
+    expect(s().toast).toMatchObject({ text: 'One', action: 'undo' });
+    s().undo();
+    expect(s().toast).toMatchObject({ text: 'Undone: One', action: 'redo' });
+  });
 });

@@ -15,7 +15,9 @@
 //! * NumLock is `0x0045` (`0xE045` is accepted as an alias).
 //! * Pause is `0xE11D`, the only supported code with an `0xE1` prefix.
 //!
-//! On targets other than Windows everything compiles, and every operation returns
+//! [`detect_keyboard_layout`] reads which characters the active keyboard layout puts on the keys.
+//!
+//! On targets other than Windows everything compiles, and every remapping operation returns
 //! [`PlatformError::Unsupported`].
 
 #![warn(missing_docs)]
@@ -74,4 +76,22 @@ pub fn clear_system_remap() -> Result<(), PlatformError> {
 /// Always `false` on unsupported platforms.
 pub fn is_elevated() -> bool {
     imp::is_elevated()
+}
+
+/// A keyboard layout of the operating system.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DetectedKeyboardLayout {
+    /// Windows keyboard layout identifier: eight hex digits, such as `00000407`.
+    pub klid: String,
+    /// Display name, such as `German`.
+    pub name: String,
+    /// Scancode and unshifted label of each key of the main block that types a visible
+    /// character. Letters are uppercase. The numpad is not included.
+    pub legends: Vec<(u16, String)>,
+}
+
+/// Reads the keyboard layout of the foreground window, or of the calling thread when there is
+/// none. Changes no state. `None` on unsupported platforms.
+pub fn detect_keyboard_layout() -> Option<DetectedKeyboardLayout> {
+    imp::detect_keyboard_layout()
 }

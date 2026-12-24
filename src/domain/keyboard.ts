@@ -1,4 +1,4 @@
-import type { KeyCode, Layout } from './types';
+import type { DetectedLayout, KeyCode, Layout, LayoutSetting } from './types';
 
 /**
  * Board geometry and legends. A key is always identified by its physical `code`;
@@ -113,8 +113,15 @@ const readingOrder = (a: KeyShape, b: KeyShape) => a.y - b.y || a.x - b.x;
 const ANSI = [...mainBlock(false), ...sideBlocks()].sort(readingOrder);
 const ISO = [...mainBlock(true), ...sideBlocks()].sort(readingOrder);
 
-export function boardFor(layout: Layout): KeyShape[] {
-  return layout === 'qwerty' ? ANSI : ISO;
+export function boardFor(layout: BoardLayout): KeyShape[] {
+  return layout.iso ? ISO : ANSI;
+}
+
+/** Colorway: letters and digits are light caps, the rest dark, Esc and Enter the accent. */
+export function capTone(code: KeyCode): 'alpha' | 'mod' | 'accent' {
+  if (code === 'Escape' || code === 'Enter') return 'accent';
+  if (code in FIXED && code !== 'Space' && !/^Numpad(\d|Decimal)$/.test(code)) return 'mod';
+  return 'alpha';
 }
 
 export const SUPPORTED_CODES: ReadonlySet<KeyCode> = new Set([...ANSI, ...ISO].map((k) => k.code));
@@ -214,12 +221,74 @@ const LEGENDS = Object.fromEntries(
   }),
 ) as Record<Layout, Record<KeyCode, Legend>>;
 
-export function legendFor(code: KeyCode, layout: Layout): Legend {
-  return LEGENDS[layout][code] ?? { main: code };
+/** What the UI needs to draw and name keys: a manual choice or the detected OS layout. */
+export interface BoardLayout {
+  name: string;
+  /** `fallback`: detection was asked for but had no answer. */
+  origin: 'manual' | 'detected' | 'fallback';
+  /** Closest family, for places that need one of the three (reading version 3 files). */
+  family: Layout;
+  /** ISO (105 keys) or ANSI (104 keys) shape. */
+  iso: boolean;
+  legends: Record<KeyCode, Legend>;
+}
+
+export const LAYOUTS: Record<Layout, BoardLayout> = {
+  qwerty: manual('qwerty', false),
+  qwertz: manual('qwertz', true),
+  azerty: manual('azerty', true),
+};
+
+function manual(family: Layout, iso: boolean): BoardLayout {
+  const legends = LEGENDS[family];
+  return { name: family.toUpperCase(), origin: 'manual', family, iso, legends };
+}
+
+const FALLBACK: BoardLayout = { ...LAYOUTS.qwerty, origin: 'fallback' };
+const US_ENGLISH_ID = '00000409';
+
+/** Detected labels win; keys without one fall back to the closest family. */
+export function resolveLayout(
+  setting: LayoutSetting,
+  detected: DetectedLayout | null,
+): BoardLayout {
+  if (setting !== 'auto') return LAYOUTS[setting];
+  if (!detected) return FALLBACK;
+  const family = detected.family ?? 'qwerty';
+  const legends = { ...LEGENDS[family] };
+  for (const [code, raw] of Object.entries(detected.legends)) {
+    const label = raw.trim();
+    const known = legends[code];
+    if (label === '' || !known || code in FIXED) continue;
+    // Same label as the family's table: keep it, it also has the shifted character.
+    if ([known.main, known.alt].some((k) => k?.toLowerCase() === label.toLowerCase())) continue;
+    const upper = label.toUpperCase();
+    const main = upper.length === label.length ? upper : label;
+    // Digits lead even where they are the shifted character, so "1" is always "1".
+    const digit = /^Digit(\d)$/.exec(code)?.[1];
+    legends[code] = digit && digit !== main ? { main: digit, alt: label } : { main };
+  }
+  return {
+    name: detected.name,
+    origin: 'detected',
+    family,
+    iso: detected.id !== US_ENGLISH_ID,
+    legends,
+  };
+}
+
+/** Physical key that types `letter`, so shortcuts follow the printed letters. */
+export function codeOfLetter(letter: string, layout: BoardLayout): KeyCode {
+  const hit = Object.entries(layout.legends).find(([, legend]) => legend.main === letter);
+  return hit?.[0] ?? `Key${letter}`;
+}
+
+export function legendFor(code: KeyCode, layout: BoardLayout): Legend {
+  return layout.legends[code] ?? { main: code };
 }
 
 /** Full, unambiguous name for accessible labels and lists ("Left Shift", "Numpad 4", "A"). */
-export function keyName(code: KeyCode, layout: Layout): string {
+export function keyName(code: KeyCode, layout: BoardLayout): string {
   const fixed = FIXED[code];
   if (fixed) return fixed[1];
   const { main } = legendFor(code, layout);
@@ -228,7 +297,7 @@ export function keyName(code: KeyCode, layout: Layout): string {
 }
 
 /** Compact but still side-specific label for key badges ("LShift", "N4", "Left"). */
-export function shortName(code: KeyCode, layout: Layout): string {
+export function shortName(code: KeyCode, layout: BoardLayout): string {
   const { main } = legendFor(code, layout);
   if (code.startsWith('Arrow')) return code.slice(5);
   if (/^(Shift|Control|Alt|Meta)Left$/.test(code)) return `L${main}`;

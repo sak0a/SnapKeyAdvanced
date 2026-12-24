@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import type { Theme } from '../../src/domain/types';
+import { GERMAN } from '../../src/backend/mock/layouts';
 import { goTo, key, open, sampleConfig, VIEWS } from './helpers';
 
 const THEMES = ['dark', 'light'] as const;
@@ -48,14 +49,43 @@ for (const theme of THEMES) {
     expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
   });
 
-  test(`screenshots in ${theme}`, async ({ page }) => {
+  test(`command palette is accessible in ${theme}`, async ({ page }) => {
     await open(page, seed(theme));
+    await page.keyboard.press('Control+k');
+    const { violations } = await new AxeBuilder({ page }).include('dialog').analyze();
+    expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
+  });
+
+  test(`Remapping is accessible in ${theme} while on`, async ({ page }) => {
+    await open(page, seed(theme));
+    await page.evaluate(() => window.__snapkeyMock?.emit({ state: 'running' }));
+    await goTo(page, 'Remapping');
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
+  });
+
+  test(`screenshots in ${theme}`, async ({ page }) => {
+    await open(page, seed(theme), { detected: GERMAN });
     for (const view of VIEWS) {
       await stage(page, view);
       await page.mouse.move(0, 0);
       const file = `${view.toLowerCase().replace(' ', '-')}-${theme}.png`;
       await page.screenshot({ path: `docs/screenshots/${file}` });
     }
+    if (theme !== 'dark') return;
+
+    await goTo(page, 'Test bench');
+    await page.getByRole('button', { name: 'Start test' }).click();
+    for (const code of ['KeyJ', 'KeyA', 'KeyD', 'KeyL']) {
+      await page.keyboard.down(code);
+      if (code === 'KeyJ') await page.keyboard.up(code);
+      await page.waitForTimeout(60);
+    }
+    await expect(page.getByTestId('history-count')).toHaveText('5');
+    await page.screenshot({ path: 'docs/screenshots/test-bench-active-dark.png' });
+    await goTo(page, 'Bindings');
+    await page.keyboard.press('Control+k');
+    await page.screenshot({ path: 'docs/screenshots/command-palette-dark.png' });
   });
 }
 
@@ -70,7 +100,11 @@ for (const [width, height] of [
     for (const view of VIEWS) {
       await stage(page, view);
       const overflow = await page.evaluate(() =>
-        [...document.querySelectorAll('html, main, .view, .card, .composer, .test-controls')]
+        [
+          ...document.querySelectorAll(
+            'html, main, .view, .card, .composer, .test-controls, .topbar, .engine',
+          ),
+        ]
           .filter((el) => el.scrollWidth > el.clientWidth + 1)
           .map((el) => `${el.tagName}.${el.className}`),
       );

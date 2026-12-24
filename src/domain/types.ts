@@ -3,13 +3,15 @@
 /** W3C `KeyboardEvent.code`: a physical key position, independent of layout. */
 export type KeyCode = string;
 export type Layout = 'qwerty' | 'qwertz' | 'azerty';
+/** `auto` follows the layout detected by the shell. */
+export type LayoutSetting = 'auto' | Layout;
 export type Theme = 'system' | 'dark' | 'light';
 export type ReducedMotion = 'system' | 'on' | 'off';
 export type Resolution = 'lastInput' | 'firstInput' | 'neutral';
 
 export interface Settings {
   theme: Theme;
-  layout: Layout;
+  layout: LayoutSetting;
   closeToTray: boolean;
   startMinimized: boolean;
   reducedMotion: ReducedMotion;
@@ -129,6 +131,16 @@ export interface SystemRemapStatus {
   foreignEntries: number;
   pendingRestart: boolean;
   lastError: string | null;
+}
+
+/** The active OS input layout, as reported by `detect_keyboard_layout`. */
+export interface DetectedLayout {
+  /** Windows KLID, e.g. "00000407". */
+  id: string;
+  name: string;
+  family: Layout | null;
+  /** Unshifted label of each printable key. */
+  legends: Record<KeyCode, string>;
 }
 
 export interface LoadResult {
