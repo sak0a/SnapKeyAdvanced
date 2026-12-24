@@ -1,11 +1,6 @@
 <div align="center">
 
-<img src="appicon.png" alt="SnapKey Advanced" width="112" height="112">
-
-# SnapKey Advanced
-
-**Remap keys, resolve opposing-key presses, and see exactly what your keyboard sends.**
-A Windows-first keyboard remapper and diagnostics bench — built on documented OS facilities, with nothing hidden.
+<img src="docs/brand/hero-graphite-dual.png" width="100%" alt="SnapKey Advanced for Windows — remap keys, resolve opposing inputs and see the results in the live test bench. Two dark windows show an A to B remap and a live input trace.">
 
 [![CI](https://github.com/sak0a/SnapKeyAdvanced/actions/workflows/ci.yml/badge.svg)](https://github.com/sak0a/SnapKeyAdvanced/actions/workflows/ci.yml)
 &nbsp;![Platform](https://img.shields.io/badge/platform-Windows-0a7bbb)
@@ -26,9 +21,7 @@ everything stays on your computer.
 
 <div align="center">
 
-| Remap keys | Test bench | App rules |
-|:---:|:---:|:---:|
-| [<img src="docs/screenshots/bindings-dark.png" width="260">](docs/screenshots/bindings-dark.png) | [<img src="docs/screenshots/test-bench-active-dark.png" width="260">](docs/screenshots/test-bench-active-dark.png) | [<img src="docs/screenshots/app-rules-dark.png" width="260">](docs/screenshots/app-rules-dark.png) |
+Full-size screenshots · [Remap keys](docs/screenshots/bindings-dark.png) · [Test bench](docs/screenshots/test-bench-active-dark.png) · [App rules](docs/screenshots/app-rules-dark.png)
 
 </div>
 
